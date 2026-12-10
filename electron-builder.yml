@@ -14,9 +14,9 @@ files:
 asarUnpack:
   - resources/**
 win:
-  executableName: app-temp
+  executableName: Yehyang-Worship
 nsis:
-  artifactName: ${name}-${version}-setup.${ext}
+  artifactName: Yehyang-Worship-${version}-setup.${ext}
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
