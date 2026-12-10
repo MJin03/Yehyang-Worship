@@ -1,6 +1,6 @@
 {
   "name": "church-presenter",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "예향교회 예배 송출 프로그램",
   "main": "./out/main/index.js",
   "author": "MIJIN KIM",
