@@ -108,6 +108,7 @@ function createOutputWindow(): void {
     backgroundColor: '#000000',
     autoHideMenuBar: true,
     title: '송출 화면',
+    icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false
@@ -138,7 +139,7 @@ function createWindow(): void {
     backgroundColor: '#F3F4F7',
     show: false,
     autoHideMenuBar: true,
-    ...(process.platform === 'linux' ? { icon } : {}),
+    icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false
