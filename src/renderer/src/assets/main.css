@@ -622,6 +622,7 @@ kbd {
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 9;
+  line-clamp: 9;
   -webkit-box-orient: vertical;
 }
 
@@ -645,6 +646,7 @@ kbd {
 .canvas-split .canvas-body {
   font-size: calc(4.2cqh * var(--out-scale, 1));
   -webkit-line-clamp: 10;
+  line-clamp: 10;
 }
 
 .canvas-divider {
@@ -1038,6 +1040,7 @@ kbd {
   white-space: pre-line;
   display: -webkit-box;
   -webkit-line-clamp: 4;
+  line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
