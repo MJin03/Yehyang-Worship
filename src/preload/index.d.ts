@@ -53,6 +53,11 @@ declare global {
 
       removeLibraryMany: (ids: string[]) => Promise<void>
       saveCustomToLibrary: (category: LibraryCategory, title: string, slides: CustomSlide[]) => Promise<LibraryEntry>
+      
+      // 예배 순서 템플릿
+      listTemplates: () => Promise<ServiceTemplate[]>
+      saveTemplate: (name: string, items: ServiceItem[]) => Promise<ServiceTemplate[] | null>
+      deleteTemplate: (name: string) => Promise<ServiceTemplate[]>
     }
   }
 }

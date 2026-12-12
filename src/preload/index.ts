@@ -13,7 +13,9 @@ import type {
   TvStatus,
   VerseResult,
   HymnSource,
-  CustomSlide
+  CustomSlide,
+  ServiceItem,
+  ServiceTemplate
 } from '../shared/types'
 
 const api = {
@@ -71,7 +73,14 @@ const api = {
   saveService: (data: ServiceFile): Promise<string | null> => ipcRenderer.invoke('service-save', data),
   listServices: (): Promise<ServiceYear[]> => ipcRenderer.invoke('service-list'),
   loadService: (date: string): Promise<ServiceFile> => ipcRenderer.invoke('service-load', date),
-  deleteService: (date: string): Promise<void> => ipcRenderer.invoke('service-delete', date)
+  deleteService: (date: string): Promise<void> => ipcRenderer.invoke('service-delete', date),
+
+  // ---- 예배 순서 템플릿 ----
+  listTemplates: (): Promise<ServiceTemplate[]> => ipcRenderer.invoke('template-list'),
+  saveTemplate: (name: string, items: ServiceItem[]): Promise<ServiceTemplate[] | null> =>
+    ipcRenderer.invoke('template-save', name, items),
+  deleteTemplate: (name: string): Promise<ServiceTemplate[]> =>
+    ipcRenderer.invoke('template-delete', name)
 }
 
 if (process.contextIsolated) {

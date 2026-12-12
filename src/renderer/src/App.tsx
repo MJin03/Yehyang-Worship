@@ -5,6 +5,7 @@ import type {
   LibraryEntry,
   ServiceFile,
   ServiceItem,
+  ServiceTemplate,
   Slide,
   SplitSlide,
   TextSlide,
@@ -24,6 +25,7 @@ import SplitBuilder from './components/SplitBuilder'
 import DisplaySettingsModal from './components/DisplaySettingsModal'
 import TvBadge from './components/TvBadge'
 import SlideEditor, { type EditorKind } from './components/SlideEditor'
+import TemplateModal from './components/TemplateModal'
 
 type Theme = 'light' | 'dark'
 
@@ -55,6 +57,7 @@ function App(): React.JSX.Element {
   const [libraryOpen, setLibraryOpen] = useState(false)
   const [splitOpen, setSplitOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [templateOpen, setTemplateOpen] = useState(false) // 템플릿 창
   const [editorOpen, setEditorOpen] = useState(false) // 슬라이드 만들기 창
   const [editing, setEditing] = useState<ServiceItem | null>(null) // 편집 중인 항목 (새로 만들면 null)
 
@@ -79,7 +82,7 @@ function App(): React.JSX.Element {
   const activeItem = items.find((it) => it.id === activeId)
   const liveItem = items.find((it) => it.id === liveItemId)
   const slides = activeItem ? activeItem.slides : []
-  const modalOpen = browserOpen || libraryOpen || settingsOpen || editorOpen
+  const modalOpen = browserOpen || libraryOpen || settingsOpen || editorOpen || templateOpen
 
   // ---------- 테마 · 화면 설정 · TV ----------
 
@@ -171,6 +174,23 @@ function App(): React.JSX.Element {
     } catch (e) {
       setSaveStatus(`불러오기 실패: ${String(e)}`)
     }
+  }
+
+  // 템플릿 불러오기: 순서만 가져오고 날짜는 그대로 (항목 id는 새로 만들기)
+  const applyTemplate = (template: ServiceTemplate): void => {
+    if (
+      items.length > 0 &&
+      !window.confirm(`지금 순서를 비우고 '${template.name}' 템플릿을 불러올까요?`)
+    )
+      return
+    applyService({
+      version: 1,
+      name: template.name,
+      date: serviceDate,
+      items: template.items.map((it) => ({ ...it, id: newId() }))
+    })
+    setTemplateOpen(false)
+    setSaveStatus(`'${template.name}' 템플릿을 불러왔어요 · 본문·찬송을 바꿔 쓰세요`)
   }
 
   // ---------- 송출 ----------
@@ -508,6 +528,7 @@ function App(): React.JSX.Element {
           onNew={newService}
           onOpen={() => setBrowserOpen(true)}
           onSave={saveService}
+          onTemplate={() => setTemplateOpen(true)}
         />
         <TvBadge status={tv} onRefresh={refreshTv} />
         <button className="ghost settings-btn" onClick={() => setSettingsOpen(true)}>
@@ -640,6 +661,14 @@ function App(): React.JSX.Element {
 
       {/* ========== 창(모달) ========== */}
       {browserOpen && <ServiceBrowser onPick={pickService} onClose={() => setBrowserOpen(false)} />}
+      {templateOpen && (
+        <TemplateModal
+          currentName={serviceName}
+          currentItems={items}
+          onApply={applyTemplate}
+          onClose={() => setTemplateOpen(false)}
+        />
+      )}
       {libraryOpen && <LibraryModal onAdd={addLibrary} onClose={() => setLibraryOpen(false)} />}
       {settingsOpen && (
         <DisplaySettingsModal

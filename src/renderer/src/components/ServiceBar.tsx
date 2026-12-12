@@ -9,10 +9,11 @@ type Props = {
   onNew: () => void
   onOpen: () => void
   onSave: () => void
+  onTemplate: () => void // 템플릿 창 열기
 }
 
 function ServiceBar(props: Props): React.JSX.Element {
-  const { name, date, status, onNameChange, onDateChange, onNew, onOpen, onSave } = props
+  const { name, date, status, onNameChange, onDateChange, onNew, onOpen, onSave, onTemplate } = props
 
   const leaveOnKey = (e: React.KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur()
@@ -43,6 +44,7 @@ function ServiceBar(props: Props): React.JSX.Element {
         <button onClick={onNew}>새 예배</button>
         <button onClick={onOpen}>불러오기</button>
         <button onClick={onSave}>저장</button>
+        <button className='ghost' onClick={onTemplate} title="예배 순서 템플릿 저장·불러오기">템플릿</button>
       </div>
       {status && <p className="service-status">{status}</p>}
     </div>

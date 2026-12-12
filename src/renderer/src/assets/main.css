@@ -2473,3 +2473,52 @@ kbd {
   content: attr(data-placeholder);
   color: var(--sub);
 }
+
+/* ---- 예배 순서 템플릿 ---- */
+.template-modal {
+  width: 620px;
+  max-height: 80vh;
+}
+
+.template-save {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: var(--panel2);
+}
+
+.template-label {
+  margin: 4px 0 8px;
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.template-save .template-label {
+  margin: 0;
+}
+
+.template-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--sub);
+}
+
+.template-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.template-list .tree-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

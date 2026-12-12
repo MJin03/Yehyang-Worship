@@ -26,12 +26,14 @@ import {
   deleteService
 } from './services'
 import { loadDisplay, getDisplay, setDisplay } from './settings'
+import { loadTemplates, listTemplates, saveTemplate, deleteTemplate } from './templates'
 import type {
   CustomSlide,
   DisplaySettings,
   HymnSource,
   LibraryCategory,
   ServiceFile,
+  ServiceItem,
   Slide,
   TvStatus
 } from '../shared/types'
@@ -179,6 +181,7 @@ app.whenReady().then(() => {
   registerLibraryProtocol()
   initServices()
   loadDisplay()
+  loadTemplates()
 
   // ---- 송출 ----
   ipcMain.on('show-slide', (_event, slide: Slide | null) => {
@@ -244,6 +247,14 @@ app.whenReady().then(() => {
   ipcMain.handle('service-list', () => listServices())
   ipcMain.handle('service-load', (_event, date: string) => loadService(date))
   ipcMain.handle('service-delete', (_event, date: string) => deleteService(date))
+
+  
+  // ---- 예배 순서 템플릿 ----
+  ipcMain.handle('template-list', () => listTemplates())
+  ipcMain.handle('template-save', (_event, name: string, items: ServiceItem[]) =>
+    saveTemplate(name, items)
+  )
+  ipcMain.handle('template-delete', (_event, name: string) => deleteTemplate(String(name)))
 
   createWindow()
   createOutputWindow()

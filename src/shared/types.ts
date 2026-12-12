@@ -82,6 +82,12 @@ export type ServiceFile = {
   savedAt?: string
 }
 
+// 예배 순서 템플릿 (예: '주일 예배' 순서를 틀로 저장)
+export type ServiceTemplate = {
+  name: string // 템플릿 이름 (같은 이름이면 덮어쓰기)
+  items: ServiceItem[]
+  savedAt: string
+}
 export type ServiceSummary = { date: string; name: string; count: number }
 export type ServiceMonth = { month: string; services: ServiceSummary[] }
 export type ServiceYear = { year: string; months: ServiceMonth[] }
