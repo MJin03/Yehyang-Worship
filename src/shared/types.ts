@@ -118,9 +118,20 @@ export type TextBox = {
   size: number // 글자 크기 (화면 세로의 %)
   font: FontKey
   color: string
-  bold: boolean
+  bold: boolean // 글 상자 전체 굵게
+  italic?: boolean // 글 상자 전체 기울임
+  underline?: boolean // 글상자 전체 밑줄
+  runs?: TextRun[] // 글자 일부만 꾸민 경우 (없으면 전체 꾸밈)
   align: 'left' | 'center' | 'right'
   shadow: boolean // 글자 그림자 (이미지 배경에서 잘 보이게)
+}
+
+// 글상자 안의 글자 조각 (일부만 굵게·기울임·밑줄). 조각들을 이으면 text와 동일
+export type TextRun = {
+  text: string
+  bold?: boolean
+  italic?: boolean
+  underline?: boolean
 }
 
 // 배경: 단색 또는 이미지

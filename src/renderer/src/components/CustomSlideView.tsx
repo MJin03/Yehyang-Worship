@@ -1,5 +1,7 @@
 import type { CustomSlide } from '../../../shared/types'
 import { fontFamily } from '../fonts'
+import { boldStyle, effective, runsOf } from '../richText'
+
 
 type Props = {
   slide: CustomSlide
@@ -33,13 +35,29 @@ function CustomSlideView({ slide, selectedId, onBoxPointerDown }: Props): React.
                 fontSize: `${b.size}cqh`, // 무대 높이의 b.size %
                 fontFamily: fontFamily(b.font),
                 color: b.color,
-                fontWeight: b.bold ? 700 : 400,
                 textAlign: b.align,
                 textShadow: b.shadow ? '0 0.4cqh 1.2cqh rgba(0, 0, 0, 0.6)' : 'none'
               }}
               onPointerDown={handle ? (e) => handle(e, b.id, 'move') : undefined}
             >
-              {b.text || (handle ? <span className="custom-placeholder">글자를 입력하세요</span> : '')}
+              {b.text
+                ? // 글자 조각마다 굵게·기울임·밑줄 (조각에 없으면 글상자 전체 설정)
+                  runsOf(b).map((r, i) => {
+                    const s = effective(b, r)
+                    return (
+                      <span
+                        key={i}
+                        style={{
+                          ...(s.bold ? boldStyle(b.font) : { fontWeight: 400 }),
+                          fontStyle: s.italic ? 'italic' : 'normal',
+                          textDecoration: s.underline ? 'underline' : 'none'
+                        }}
+                      >
+                        {r.text}
+                      </span>
+                    )
+                  })
+                : handle && <span className="custom-placeholder">글자를 입력하세요</span>}
               {/* 고른 글상자에만: 오른쪽 아래 너비 조절 손잡이 */}
               {handle && b.id === selectedId && (
                 <span

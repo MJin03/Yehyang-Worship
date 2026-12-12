@@ -12,6 +12,8 @@ import { FONTS } from '../fonts'
 import { KIND_LABEL, LIBRARY_CATEGORIES } from '../labels'
 import { compareTitle } from '../sortTitles'
 import CustomSlideView from './CustomSlideView'
+import RichTextEditor from './RichTextEditor'
+import { toggleWhole } from '../richText'
 import SlideCanvas from './SlideCanvas'
 
 // 만든 슬라이드를 예배 순서에 넣을 때 쓸 수 있는 분류
@@ -33,7 +35,7 @@ const newBox = (color: string): TextBox => ({
   size: 7,
   font: 'pretendard',
   color,
-  bold: true,
+  bold: false, // 기본은 보통 굵기 (B 버튼으로 굵게)
   align: 'center',
   shadow: true
 })
@@ -69,6 +71,7 @@ function SlideEditor({ initial, onCancel, onDone }: Props): React.JSX.Element {
   )
   const [pageIndex, setPageIndex] = useState(0)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [styleVersion, setStyleVersion] = useState(0) // 글상자 전체 꾸밈을 바꾸면 입력칸을 다시 그리기
   const dragRef = useRef<Drag | null>(null)
 
   // 자료실에 저장
@@ -175,8 +178,10 @@ function SlideEditor({ initial, onCancel, onDone }: Props): React.JSX.Element {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      const tag = (e.target as HTMLElement).tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      const target = e.target as HTMLElement
+      const tag = target.tagName
+      // 글자 입력 중(입력칸·글상자 편집칸)에는 Delete·Esc를 가로채지 않기
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return
       if (e.key === 'Escape') onCancel()
       if (e.key === 'Delete' && selectedId) removeBox(selectedId)
     }
@@ -354,13 +359,11 @@ function SlideEditor({ initial, onCancel, onDone }: Props): React.JSX.Element {
 
               {selected ? (
                 <>
-                  <textarea
-                    className="editor-text"
-                    value={selected.text}
-                    onChange={(e) => updateBox(selected.id, { text: e.target.value })}
-                    placeholder="글자를 입력하세요 (Enter로 줄바꿈)"
-                    rows={4}
-                    autoFocus
+                  {/* 글자 입력: 일부만 골라서 B · I · U */}
+                  <RichTextEditor
+                    key={`${selected.id}-${styleVersion}`}
+                    box={selected}
+                    onChange={(patch) => updateBox(selected.id, patch)}
                   />
                   <select
                     value={selected.font}
@@ -405,12 +408,26 @@ function SlideEditor({ initial, onCancel, onDone }: Props): React.JSX.Element {
                   </div>
 
                   <div className="choice-row">
-                    <button
-                      className={selected.bold ? 'choice active' : 'choice'}
-                      onClick={() => updateBox(selected.id, { bold: !selected.bold })}
-                    >
-                      굵게
-                    </button>
+                    <span className="editor-label">전체</span>
+                    {(
+                      [
+                        ['bold', '굵게'],
+                        ['italic', '기울임'],
+                        ['underline', '밑줄']
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        className={selected[key] ? 'choice active' : 'choice'}
+                        onClick={() => {
+                          updateBox(selected.id, toggleWhole(selected, key))
+                          setStyleVersion((v) => v + 1)
+                        }}
+                        title={`글상자 글자 전체를 ${label}`}
+                      >
+                        {label}
+                      </button>
+                    ))}
                     <button
                       className={selected.shadow ? 'choice active' : 'choice'}
                       onClick={() => updateBox(selected.id, { shadow: !selected.shadow })}
