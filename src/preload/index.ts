@@ -15,7 +15,8 @@ import type {
   HymnSource,
   CustomSlide,
   ServiceItem,
-  ServiceTemplate
+  ServiceTemplate,
+  UpdateStatus
 } from '../shared/types'
 
 const api = {
@@ -80,7 +81,18 @@ const api = {
   saveTemplate: (name: string, items: ServiceItem[]): Promise<ServiceTemplate[] | null> =>
     ipcRenderer.invoke('template-save', name, items),
   deleteTemplate: (name: string): Promise<ServiceTemplate[]> =>
-    ipcRenderer.invoke('template-delete', name)
+    ipcRenderer.invoke('template-delete', name),
+  
+  // ---- 버전 · 자동 업데이트 ----
+  getAppVersion: (): Promise<string> => ipcRenderer.invoke('app-version'),
+  getUpdateStatus: (): Promise<UpdateStatus> => ipcRenderer.invoke('update-status-get'),
+  checkForUpdates: (): void => ipcRenderer.send('update-check'),
+  installUpdate: (): void => ipcRenderer.send('update-install'),
+  onUpdateStatus: (callback: (status: UpdateStatus) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, s: UpdateStatus): void => callback(s)
+    ipcRenderer.on('update-status', listener)
+    return () => ipcRenderer.removeListener('update-status', listener)
+  }
 }
 
 if (process.contextIsolated) {

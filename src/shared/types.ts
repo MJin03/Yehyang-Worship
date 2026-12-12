@@ -150,3 +150,14 @@ export type CustomSlide = {
   background: SlideBackground
   boxes: TextBox[]
 }
+
+// ---------- 자동 업데이트 ----------
+
+// idle: 아직 확인 전 / checking: 확인 중 / none: 최신 버전 / downloading: 새 버전 받는 중
+// ready: 받기 끝 (다시 시작하면 설치) / error: 확인 실패 (인터넷 없음 등)
+export type UpdateStatus = {
+  state: 'idle' | 'checking' | 'none' | 'downloading' | 'ready' | 'error'
+  version?: string // 새 버전 번호
+  percent?: number // 받은 정도
+  message?: string // 오류 내용
+}

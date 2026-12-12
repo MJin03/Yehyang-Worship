@@ -12,7 +12,10 @@ import type {
   TvStatus,
   VerseResult,
   HymnSource,
-  CustomSlide
+  CustomSlide,
+  ServiceItem,
+  ServiceTemplate,
+  UpdateStatus
 } from '../shared/types'
 
 declare global {
@@ -58,6 +61,14 @@ declare global {
       listTemplates: () => Promise<ServiceTemplate[]>
       saveTemplate: (name: string, items: ServiceItem[]) => Promise<ServiceTemplate[] | null>
       deleteTemplate: (name: string) => Promise<ServiceTemplate[]>
+
+      
+      // 버전 · 자동 업데이트
+      getAppVersion: () => Promise<string>
+      getUpdateStatus: () => Promise<UpdateStatus>
+      checkForUpdates: () => void
+      installUpdate: () => void
+      onUpdateStatus: (callback: (status: UpdateStatus) => void) => () => void
     }
   }
 }

@@ -26,6 +26,7 @@ import DisplaySettingsModal from './components/DisplaySettingsModal'
 import TvBadge from './components/TvBadge'
 import SlideEditor, { type EditorKind } from './components/SlideEditor'
 import TemplateModal from './components/TemplateModal'
+import UpdateBadge from './components/UpdateBadge'
 
 type Theme = 'light' | 'dark'
 
@@ -518,7 +519,10 @@ function App(): React.JSX.Element {
     <div className="app">
       {/* ========== 위쪽 바 ========== */}
       <header className="topbar panel">
-        <div className="brand">Yehyang Worship</div>
+        <div className="brand-wrap">
+          <div className="brand">Yehyang Worship</div>
+          <UpdateBadge />
+        </div>
         <ServiceBar
           name={serviceName}
           date={serviceDate}

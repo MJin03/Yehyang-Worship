@@ -27,6 +27,7 @@ import {
 } from './services'
 import { loadDisplay, getDisplay, setDisplay } from './settings'
 import { loadTemplates, listTemplates, saveTemplate, deleteTemplate } from './templates'
+import { initUpdater, checkForUpdates, getUpdateStatus, installUpdate } from './updater'
 import type {
   CustomSlide,
   DisplaySettings,
@@ -256,8 +257,15 @@ app.whenReady().then(() => {
   )
   ipcMain.handle('template-delete', (_event, name: string) => deleteTemplate(String(name)))
 
+  // ---- 버전 · 자동 업데이트 ----
+  ipcMain.handle('app-version', () => app.getVersion())
+  ipcMain.handle('update-status-get', () => getUpdateStatus())
+  ipcMain.on('update-check', () => checkForUpdates())
+  ipcMain.on('update-install', () => installUpdate())
+
   createWindow()
   createOutputWindow()
+  initUpdater(() => mainWindow) // 새 버전 확인 (설치본에서만)
 
   // ---- 모니터 변화 감지 ----
   screen.on('display-added', placeOutputWindow) // TV를 꽂으면 → 송출 창을 TV로
