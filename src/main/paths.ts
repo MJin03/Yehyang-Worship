@@ -12,6 +12,7 @@ import { join } from 'node:path'
 type Location = {
   sharedDir?: string // 공유 폴더 (없으면 공유 안 함)
   computerName?: string // 이 컴퓨터 이름
+  inboxDir?: string // 받은 자료함 폴더 (없으면 자료 폴더 안 '받은 자료함')
 }
 
 let location: Location = {}
@@ -27,7 +28,8 @@ export function loadLocation(): void {
       const raw = JSON.parse(readFileSync(locationFile(), 'utf-8')) as Location
       location = {
         sharedDir: typeof raw.sharedDir === 'string' && raw.sharedDir ? raw.sharedDir : undefined,
-        computerName: typeof raw.computerName === 'string' ? raw.computerName : undefined
+        computerName: typeof raw.computerName === 'string' ? raw.computerName : undefined,
+        inboxDir: typeof raw.inboxDir === 'string' && raw.inboxDir ? raw.inboxDir : undefined
       }
     }
   } catch {
@@ -58,6 +60,14 @@ export function setSharedDir(dir: string | null): void {
 
 export function openLocalThisTime(): void {
   useLocalThisTime = true
+}
+
+// 받은 자료함 폴더: 직접 고른 폴더(예: 구글 드라이브) / 없으면 null
+export const inboxFolder = (): string | null => location.inboxDir ?? null
+
+export function setInboxFolder(dir: string | null): void {
+  location = { ...location, inboxDir: dir ?? undefined }
+  saveLocation()
 }
 
 // 컴퓨터 이름: 직접 정한 이름이 없으면 윈도우 컴퓨터 이름

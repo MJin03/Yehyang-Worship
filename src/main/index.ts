@@ -42,7 +42,9 @@ import {
   initInbox,
   listInbox,
   importInbox,
-  openInbox
+  openInbox,
+  chooseInboxFolder,
+  resetInboxFolder
 } from './share'
 import type {
   CustomSlide,
@@ -256,6 +258,8 @@ app.whenReady().then(async () => {
   // 받은 자료함
   ipcMain.handle('inbox-list', () => listInbox())
   ipcMain.on('inbox-open', () => openInbox())
+  ipcMain.handle('inbox-choose', () => chooseInboxFolder())
+  ipcMain.handle('inbox-reset', () => resetInboxFolder())
   ipcMain.handle(
     'inbox-import',
     (event, name: string, category: LibraryCategory, source: HymnSource) =>

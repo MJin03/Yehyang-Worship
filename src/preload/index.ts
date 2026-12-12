@@ -98,6 +98,8 @@ const api = {
   // ---- 받은 자료함 ----
   listInbox: (): Promise<InboxFile[]> => ipcRenderer.invoke('inbox-list'),
   openInbox: (): void => ipcRenderer.send('inbox-open'),
+  chooseInboxFolder: (): Promise<ShareStatus | null> => ipcRenderer.invoke('inbox-choose'),
+  resetInboxFolder: (): Promise<ShareStatus> => ipcRenderer.invoke('inbox-reset'),
   importInbox: (
     name: string,
     category: LibraryCategory,

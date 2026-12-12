@@ -18,6 +18,8 @@ import {
   isUsingLocalFallback,
   localDir,
   setComputerName,
+  setInboxFolder,
+  inboxFolder,
   setReadOnly,
   setSharedDir,
   sharedDir,
@@ -36,7 +38,9 @@ export function shareStatus(): ShareStatus {
     computerName: computerName(),
     readOnly: isReadOnly(),
     usingLocalFallback: isUsingLocalFallback(),
-    loadedAt
+    loadedAt,
+    inboxDir: inboxDir(),
+    inboxCustom: inboxFolder() !== null
   }
 }
 
@@ -235,9 +239,12 @@ export function reloadData(): ShareStatus {
 }
 
 // ---------- 받은 자료함 ----------
-// 자료 폴더\받은 자료함 에 파일을 넣기만 하면 프로그램에 떠요 (드라이브 앱·휴대폰에서도)
+// 받은 자료함 폴더에 파일을 넣기만 하면 프로그램에 떠요 (드라이브 앱·휴대폰에서도)
+// - 직접 고른 폴더가 있으면 그 폴더 (예: G:\내 드라이브\Yehyang Worship 받은 자료함)
+//   → 자료실은 이 컴퓨터에 그대로 두고, 받은 자료함만 드라이브에서 받기
+// - 없으면 자료 폴더 안 '받은 자료함'
 
-const inboxDir = (): string => join(dataDir(), '받은 자료함')
+const inboxDir = (): string => inboxFolder() ?? join(dataDir(), '받은 자료함')
 const doneDir = (): string => join(inboxDir(), '넣은 자료')
 const INBOX_EXT = IMPORT_EXTENSIONS.map((e) => `.${e}`)
 
@@ -293,6 +300,24 @@ export async function importInbox(
     }
   }
   return result
+}
+
+// 받은 자료함 폴더 고르기 (취소하면 null)
+export async function chooseInboxFolder(): Promise<ShareStatus | null> {
+  const pick = await dialog.showOpenDialog({
+    title: '받은 자료함 폴더 고르기 (예: 구글 드라이브 안의 폴더)',
+    properties: ['openDirectory', 'createDirectory']
+  })
+  if (pick.canceled || !pick.filePaths[0]) return null
+  setInboxFolder(pick.filePaths[0])
+  return shareStatus()
+}
+
+// 받은 자료함을 기본 위치(자료 폴더 안)로 되돌리기
+export function resetInboxFolder(): ShareStatus {
+  setInboxFolder(null)
+  initInbox()
+  return shareStatus()
 }
 
 export function openInbox(): void {

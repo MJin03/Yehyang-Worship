@@ -179,6 +179,8 @@ export type ShareStatus = {
   readOnly: boolean // 보기만 하기 모드
   usingLocalFallback: boolean // 공유 폴더를 못 찾아서 이번만 이 컴퓨터 자료로 연 경우
   loadedAt: string // 마지막으로 자료를 읽은 시각
+  inboxDir: string // 받은 자료함 폴더
+  inboxCustom: boolean // 받은 자료함 폴더를 직접 골랐는지 (false = 자료 폴더 안 기본 위치)
 }
 
 // 받은 자료함에 들어온 파일 하나

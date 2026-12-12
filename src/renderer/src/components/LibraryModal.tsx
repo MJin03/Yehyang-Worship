@@ -426,9 +426,9 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
         </div>
       </div>
       <p className="settings-note">
-        자료 폴더의 &apos;받은 자료함&apos; 폴더에 PPT·PDF·사진을 넣으면 여기 떠요. 공유 폴더(구글
-        드라이브)를 쓰면 집 컴퓨터나 휴대폰에서도 넣을 수 있어요. 넣은 파일은 &apos;넣은 자료&apos;
-        폴더로 옮겨져요.
+        받은 자료함 폴더에 PPT·PDF·사진을 넣으면 여기 떠요. 화면 설정 › 받은 자료함에서 구글
+        드라이브 폴더를 고르면 집 컴퓨터나 휴대폰에서도 넣을 수 있어요. 넣은 파일은 &apos;넣은
+        자료&apos; 폴더로 옮겨져요.
       </p>
       {busy && <p className="library-progress">{progress || '변환 중…'}</p>}
       {message && <p className="library-message">{message}</p>}

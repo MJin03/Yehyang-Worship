@@ -71,6 +71,8 @@ declare global {
       // 받은 자료함
       listInbox: () => Promise<InboxFile[]>
       openInbox: () => void
+      chooseInboxFolder: () => Promise<ShareStatus | null>
+      resetInboxFolder: () => Promise<ShareStatus>
       importInbox: (
         name: string,
         category: LibraryCategory,
