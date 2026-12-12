@@ -77,6 +77,30 @@ export function removeEntry(id: string): void {
   removeEntries([id])
 }
 
+// ---------- 이름 바꾸기 ----------
+
+// 자료 이름 바꾸기 (바뀐 전체 목록을 돌려줌)
+// - 같은 분류·같은 출처에 같은 이름이 있으면 거절 (파일을 다시 올릴 때 이름으로 교체하기 때문)
+// - 번호가 있는 자료(통일찬송가·교독문)는 새 이름에 번호가 있으면 그 번호로, 없으면 원래 번호 유지
+export function renameEntry(id: string, title: string): LibraryEntry[] {
+  const clean = String(title ?? '').trim()
+  if (!clean) throw new Error('이름을 입력해주세요')
+  const target = entries.find((e) => e.id === id)
+  if (!target) throw new Error('자료를 찾지 못했어요')
+
+  const sameSource = (e: LibraryEntry): boolean =>
+    (e.source ?? 'custom') === (target.source ?? 'custom')
+  const duplicate = entries.some(
+    (e) => e.id !== id && e.category === target.category && sameSource(e) && e.title === clean
+  )
+  if (duplicate) throw new Error(`'${clean}' 이름의 자료가 이미 있어요`)
+
+  const number = target.number !== undefined ? (numberOf(clean) ?? target.number) : undefined
+  entries = entries.map((e) => (e.id === id ? { ...e, title: clean, number } : e))
+  saveIndex()
+  return entries
+}
+
 // ---------- 즐겨찾기 ----------
 
 // ★ 켜기·끄기 (바뀐 전체 목록을 돌려줌)

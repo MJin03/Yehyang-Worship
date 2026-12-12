@@ -46,6 +46,9 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
   const [progress, setProgress] = useState('')
   const [message, setMessage] = useState('')
   const [deleteMode, setDeleteMode] = useState(false) // 삭제 모드
+  const [renameMode, setRenameMode] = useState(false) // 이름 바꾸기 모드 (번호 버튼)
+  const [editingId, setEditingId] = useState<string | null>(null) // 이름 바꾸는 중인 자료
+  const [editText, setEditText] = useState('')
 
   const refresh = async (): Promise<void> => setEntries(await window.api.listLibrary())
 
@@ -79,6 +82,8 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
     setMessage('')
     setHovered(null)
     setDeleteMode(false)
+    setRenameMode(false)
+    setEditingId(null)
   }
 
   const changeCategory = (c: View): void => {
@@ -123,6 +128,56 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
     }
   }
 
+  // ---------- 이름 바꾸기 ----------
+
+  const startRename = (entry: LibraryEntry): void => {
+    setEditingId(entry.id)
+    setEditText(entry.title)
+    setMessage('')
+  }
+
+  const cancelRename = (): void => setEditingId(null)
+
+  const saveRename = async (entry: LibraryEntry): Promise<void> => {
+    const next = editText.trim()
+    if (!next || next === entry.title) {
+      cancelRename()
+      return
+    }
+    try {
+      setEntries(await window.api.renameLibrary(entry.id, next))
+      setMessage(`'${entry.title}' → '${next}'(으)로 바꿨어요`)
+      setEditingId(null)
+    } catch (e) {
+      // 같은 이름이 있으면 입력칸을 그대로 두고 안내
+      setMessage(`이름 바꾸기 실패: ${String(e).replace(/^.*Error: /, '')}`)
+    }
+  }
+
+  // 이름 입력칸 (목록 · 번호 버튼 화면 공통)
+  const renameInput = (entry: LibraryEntry): React.JSX.Element => (
+    <>
+      <input
+        className="lib-rename"
+        value={editText}
+        onChange={(ev) => setEditText(ev.target.value)}
+        onKeyDown={(ev) => {
+          ev.stopPropagation() // Esc가 자료실 창까지 닫지 않게
+          if (ev.key === 'Enter') saveRename(entry)
+          if (ev.key === 'Escape') cancelRename()
+        }}
+        autoFocus
+        onFocus={(ev) => ev.target.select()}
+      />
+      <button className="lib-add" onClick={() => saveRename(entry)}>
+        확인
+      </button>
+      <button className="lib-remove ghost" onClick={cancelRename}>
+        취소
+      </button>
+    </>
+  )
+
   // ---------- 삭제 ----------
 
   const remove = async (entry: LibraryEntry): Promise<void> => {
@@ -162,10 +217,14 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
     setMessage(`'${labelOf(entry)}'을(를) 추가하고 바로 송출했어요`)
   }
 
-  // 번호 버튼: 삭제 모드면 지우기, 아니면 바로 송출하고 창 닫기
+  // 번호 버튼: 삭제 모드면 지우기, 이름 바꾸기 모드면 이름 칸 열기, 아니면 바로 송출하고 창 닫기
   const clickGrid = (entry: LibraryEntry): void => {
     if (deleteMode) {
       remove(entry)
+      return
+    }
+    if (renameMode) {
+      startRename(entry)
       return
     }
     onAdd(entry)
@@ -202,10 +261,13 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
   const verseCount = (e: LibraryEntry): number =>
     Math.max(0, ...(e.verses ?? []).map((v) => v ?? 0))
   const viewTitle = isFavorite ? '즐겨찾기' : isHymn ? SOURCE_LABEL[hymnTab] : KIND_LABEL[category]
+  const renaming = entries.find((e) => e.id === editingId) ?? null
 
   const gridHint = deleteMode
     ? '지울 번호를 누르세요'
-    : '번호를 누르면 바로 송출 · 마우스 오른쪽 클릭 = 즐겨찾기 ★'
+    : renameMode
+      ? '이름을 바꿀 번호를 누르세요'
+      : '번호를 누르면 바로 송출 · 마우스 오른쪽 클릭 = 즐겨찾기 ★'
 
   return (
     <div className="modal-backdrop" onClick={() => !busy && onClose()}>
@@ -273,13 +335,27 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
                       전체 지우기
                     </button>
                   )}
-                  <button
-                    className={deleteMode ? 'ghost delete-toggle on' : 'ghost delete-toggle'}
-                    onClick={() => setDeleteMode((v) => !v)}
-                    disabled={busy || inView.length === 0}
-                  >
-                    {deleteMode ? '삭제 끝내기' : '삭제 모드'}
-                  </button>
+                  {showGrid && !deleteMode && (
+                    <button
+                      className={renameMode ? 'ghost delete-toggle on' : 'ghost delete-toggle'}
+                      onClick={() => {
+                        setRenameMode((v) => !v)
+                        setEditingId(null)
+                      }}
+                      disabled={busy || inView.length === 0}
+                    >
+                      {renameMode ? '이름 바꾸기 끝내기' : '이름 바꾸기 모드'}
+                    </button>
+                  )}
+                  {!renameMode && (
+                    <button
+                      className={deleteMode ? 'ghost delete-toggle on' : 'ghost delete-toggle'}
+                      onClick={() => setDeleteMode((v) => !v)}
+                      disabled={busy || inView.length === 0}
+                    >
+                      {deleteMode ? '삭제 끝내기' : '삭제 모드'}
+                    </button>
+                  )}
                   <button className="library-upload" onClick={upload} disabled={busy || deleteMode}>
                     파일 올리기
                   </button>
@@ -311,6 +387,12 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
 
             {showGrid ? (
               <>
+                {renaming && (
+                  <div className="grid-rename">
+                    <span>{labelOf(renaming)}</span>
+                    {renameInput(renaming)}
+                  </div>
+                )}
                 <p className="hymn-hover">{hovered ? labelOf(hovered) : gridHint}</p>
                 {inView.length === 0 ? (
                   <p className="modal-empty">
@@ -325,7 +407,7 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
                     {gridList.map((e) => (
                       <button
                         key={e.id}
-                        className={`hymn-cell ${category}${deleteMode ? ' deleting' : ''}${e.favorite ? ' fav' : ''}`}
+                        className={`hymn-cell ${category}${deleteMode ? ' deleting' : ''}${renameMode ? ' renaming' : ''}${e.favorite ? ' fav' : ''}`}
                         title={`${labelOf(e)}${e.favorite ? ' ★' : ''}`}
                         onMouseEnter={() => setHovered(e)}
                         onClick={() => clickGrid(e)}
@@ -372,17 +454,34 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
                     {isFavorite && (
                       <small className={`order-tag ${e.category}`}>{KIND_LABEL[e.category]}</small>
                     )}
-                    <span className="lib-title">{isFavorite ? labelOf(e) : e.title}</span>
-                    {e.custom && <small className="lib-custom">직접 만듦</small>}
-                    <small>
-                      {e.pageCount}장{verseCount(e) > 0 && ` · ${verseCount(e)}절`}
-                    </small>
-                    {!deleteMode && (
-                      <button className="lib-add" onClick={() => add(e)}>
-                        송출
-                      </button>
+                    {editingId === e.id ? (
+                      renameInput(e)
+                    ) : (
+                      <>
+                        <span className="lib-title" onDoubleClick={() => startRename(e)}>
+                          {isFavorite ? labelOf(e) : e.title}
+                        </span>
+                        {e.custom && <small className="lib-custom">직접 만듦</small>}
+                        <small>
+                          {e.pageCount}장{verseCount(e) > 0 && ` · ${verseCount(e)}절`}
+                        </small>
+                        {!deleteMode && (
+                          <button
+                            className="lib-rename-btn ghost"
+                            onClick={() => startRename(e)}
+                            title="이름 바꾸기 (이름을 더블클릭해도 돼요)"
+                          >
+                            ✎
+                          </button>
+                        )}
+                        {!deleteMode && (
+                          <button className="lib-add" onClick={() => add(e)}>
+                            송출
+                          </button>
+                        )}
+                      </>
                     )}
-                    {!isFavorite && (
+                    {!isFavorite && editingId !== e.id && (
                       <button
                         className="lib-remove ghost"
                         onClick={() => remove(e)}

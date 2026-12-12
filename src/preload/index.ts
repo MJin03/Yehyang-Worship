@@ -50,6 +50,7 @@ const api = {
 
   // ---- 자료실 ----
   removeLibraryMany: (ids: string[]): Promise<void> => ipcRenderer.invoke('library-remove-many', ids),
+  renameLibrary: (id: string, title: string): Promise<LibraryEntry[]> => ipcRenderer.invoke('library-rename', id, title),
   setFavorite: (id: string, on: boolean) : Promise<LibraryEntry[]> => ipcRenderer.invoke('library-favorite', id, on),
   saveCustomToLibrary: (category: LibraryCategory, title: string, slides: CustomSlide[]): Promise<LibraryEntry> =>
     ipcRenderer.invoke('library-save-custom', category, title, slides),

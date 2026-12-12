@@ -37,6 +37,7 @@ declare global {
       // 자료실
       listLibrary: () => Promise<LibraryEntry[]>
       removeLibrary: (id: string) => Promise<void>
+      renameLibrary: (id: string, title: string) => Promise<LibraryEntry[]>
       setFavorite: (id: string, on: boolean) => Promise<LibraryEntry[]>
       importLibrary: (category: LibraryCategory, source?: HymnSource) => Promise<ImportResult>
       onImportProgress: (callback: (p: ImportProgress) => void) => () => void

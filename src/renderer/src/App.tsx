@@ -319,6 +319,13 @@ function App(): React.JSX.Element {
     if (id === activeId) setActiveId(null)
   }
 
+  // 예배 순서 항목 이름 바꾸기 (그 예배 순서에만 적용 · 자료실 원본은 그대로)
+  const renameItem = (id: string, title: string): void => {
+    const clean = title.trim()
+    if (!clean) return
+    setItems((prev) => prev.map((it) => (it.id === id ? { ...it, title: clean } : it)))
+  }
+
   const reorderItem = (id: string, toIndex: number): void => {
     setItems((prev) => {
       const from = prev.findIndex((it) => it.id === id)
@@ -524,6 +531,7 @@ function App(): React.JSX.Element {
           onSelect={selectAndShow}
           onRemove={removeItem}
           onReorder={reorderItem}
+          onRename={renameItem}
         />
 
         <p className="panel-hint">클릭·↑↓ = 바로 송출 · 끌어서 순서 변경</p>

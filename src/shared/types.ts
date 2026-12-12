@@ -69,7 +69,8 @@ export type ImportProgress = { done: number; total: number; title: string }
 export type ServiceItem = {
   id: string
   kind: 'bible' | LibraryCategory
-  title: string
+  title: string // 예배 순서에 보이는 이름 (더블클릭으로 바꿀 수 있음)
+  sub?: string // 이름 아래 작은 글씨 (예: PPT 원래 파일 이름)
   slides: Slide[]
 }
 

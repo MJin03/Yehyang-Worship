@@ -2054,7 +2054,7 @@ kbd {
   width: 10px;
   font-size: 12px;
   line-height: 10px;
-  color: #eeff00;
+  color: #e5a823;
   flex: 0 0 auto;
 }
 
@@ -2069,11 +2069,11 @@ kbd {
 
 .app .lib-star:hover {
   background: transparent;
-  color: #eeff00;
+  color: #e5a823;
 }
 
 .app .lib-star.on {
-  color: #eeff00;
+  color: #e5a823;
 }
 
 .library-items .order-tag {
@@ -2090,16 +2090,75 @@ kbd {
   right: 3px;
   font-size: 10px;
   line-height: 1;
-  color: #eeff00;
+  color: #e5a823;
 }
 
 .app .hymn-cell.fav {
-  border-color: #eeff00;
+  border-color: #f0d38a;
 }
 
-/* 밝은 노랑 별이 흰 배경에서도 보이게 얇은 테두리 */
+/* 별이 흰 배경에서도 보이게 얇은 테두리 */
 .fav-icon,
 .app .lib-star.on,
 .hymn-star {
   -webkit-text-stroke: 0.6px #9a9a00;
+}
+
+/* ---- 자료실 이름 바꾸기 ---- */
+.lib-rename {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  font-size: 14px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.app .lib-rename-btn {
+  padding: 4px 8px;
+  font-size: 13px;
+  border: none;
+  color: var(--sub);
+}
+
+.app .lib-rename-btn:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* ---- 번호 버튼: 이름 바꾸기 ---- */
+.grid-rename {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.app .hymn-cell.renaming:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* ---- 예배 순서: 이름 바꾸기 · 작은 글씨(원래 파일 이름) ---- */
+.order-rename {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  font-size: 14px;
+  font-weight: 700;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.order-sub {
+  color: var(--sub);
 }
