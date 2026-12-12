@@ -247,6 +247,14 @@ function App(): React.JSX.Element {
     showFrom(item, 0)
   }
 
+  // 여러 항목을 한 번에 추가 (PPT를 한 장씩 따로 올릴 때) + 첫 항목을 바로 TV로
+  const appendItems = (newItems: ServiceItem[]): void => {
+    if (newItems.length === 0) return
+    setItems((prev) => [...prev, ...newItems])
+    clearJump()
+    showFrom(newItems[0], 0)
+  }
+
   // 추가만 (TV는 그대로) — 분할·슬라이드 만들기의 '예배 순서에 추가' 버튼용
   const addOnly = (item: ServiceItem): void => {
     setItems((prev) => [...prev, item])
@@ -292,26 +300,49 @@ function App(): React.JSX.Element {
     }
   }
 
-  // 자료실 항목 추가: 제목은 파일 이름 그대로
-  const addLibrary = (entry: LibraryEntry): void => {
-    // 직접 만든 슬라이드: 저장된 내용 그대로 (✎ 편집으로 다시 고칠 수 있음)
-    if (entry.custom) {
-      const pages = entry.custom.map((s, i) => ({ ...s, ref: `${entry.title} · ${i + 1}` }))
-      appendItem({ id: newId(), kind: entry.category, title: entry.title, slides: pages })
+  // 자료실 항목 추가
+  // - pages 없으면 전체, 있으면 고른 장만 (1부터, 고른 순서대로)
+  // - PPT 분류: 한 장씩 따로 예배 순서에 올리기 ('페이지 3' + 작은 글씨로 파일 이름) → 사이사이에 다른 항목을 끼울 수 있게
+  // - 그 외(찬송가·특송 등): 한 항목으로 (고른 장만이면 작은 글씨로 표시)
+  const addLibrary = (entry: LibraryEntry, pages?: number[]): void => {
+    const all = Array.from({ length: entry.pageCount }, (_, i) => i + 1)
+    const list =
+      pages && pages.length > 0 ? pages.filter((n) => n >= 1 && n <= entry.pageCount) : all
+
+    // n번째 장 → 슬라이드 (직접 만든 슬라이드면 내용 그대로, 아니면 이미지 + 절 표시)
+    const slideOf = (n: number): Slide => {
+      const custom = entry.custom?.[n - 1]
+      if (custom) return { ...custom, ref: `${entry.title} · ${n}` }
+      const verse = entry.verses?.[n - 1]
+      return {
+        kind: 'image',
+        ref: `${entry.title} · ${n}`,
+        src: `library://page/${entry.id}/${n}`,
+        label: verse ? `${verse}절` : undefined
+      }
+    }
+
+    if (entry.category === 'ppt') {
+      appendItems(
+        list.map((n) => ({
+          id: newId(),
+          kind: 'ppt',
+          title: `페이지 ${n}`,
+          sub: entry.title,
+          slides: [slideOf(n)]
+        }))
+      )
       return
     }
 
-    // PPT·PDF·사진: 장마다 이미지 슬라이드 + 절 표시
-    const pages = Array.from({ length: entry.pageCount }, (_, i): Slide => {
-      const verse = entry.verses?.[i]
-      return {
-        kind: 'image',
-        ref: `${entry.title} · ${i + 1}`,
-        src: `library://page/${entry.id}/${i + 1}`,
-        label: verse ? `${verse}절` : undefined
-      }
+    const partial = list.length < entry.pageCount
+    appendItem({
+      id: newId(),
+      kind: entry.category,
+      title: entry.title,
+      sub: partial ? `${list.join('·')}장만` : undefined,
+      slides: list.map(slideOf)
     })
-    appendItem({ id: newId(), kind: entry.category, title: entry.title, slides: pages })
   }
 
   const removeItem = (id: string): void => {

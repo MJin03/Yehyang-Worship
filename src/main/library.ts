@@ -15,7 +15,7 @@ const backgroundsDir = (): string => join(app.getPath('userData'), 'backgrounds'
 const scriptFile = (name: string): string =>
   join(app.getAppPath(), 'resources', 'scripts', name).replace('app.asar', 'app.asar.unpacked')
 
-const CATEGORIES: LibraryCategory[] = ['hymn', 'reading', 'special', 'prayer', 'notice', 'etc']
+const CATEGORIES: LibraryCategory[] = ['hymn', 'reading', 'ppt', 'special', 'prayer', 'notice', 'etc']
 
 let entries: LibraryEntry[] = []
 
@@ -480,6 +480,7 @@ export async function importFiles(
   source: HymnSource,
   onProgress: Progress
 ): Promise<ImportResult> {
+  if (!CATEGORIES.includes(category)) throw new Error('알 수 없는 분류예요')
   const result: ImportResult = { imported: [], failed: [] }
   const ppts = files.filter(isPpt)
   const pdfs = files.filter(isPdf)

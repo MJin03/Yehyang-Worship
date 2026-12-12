@@ -2,14 +2,19 @@ import { useEffect, useState } from 'react'
 import type { HymnSource, ImportResult, LibraryCategory, LibraryEntry } from '../../../shared/types'
 import { KIND_LABEL, LIBRARY_CATEGORIES } from '../labels'
 import { compareTitle } from '../sortTitles'
+import PagePicker from './PagePicker'
 
 type Props = {
-  onAdd: (entry: LibraryEntry) => void // 예배 순서에 추가 + 바로 송출
+  // 예배 순서에 추가 + 바로 송출 (pages 없으면 전체, 있으면 고른 장만 · 1부터)
+  onAdd: (entry: LibraryEntry, pages?: number[]) => void
   onClose: () => void
 }
 
 // 왼쪽 목록에서 고를 수 있는 것: 즐겨찾기 + 자료실 분류들
 type View = 'favorite' | LibraryCategory
+
+// 오른쪽 클릭 메뉴 (번호 버튼)
+type Menu = { entry: LibraryEntry; x: number; y: number }
 
 const SOURCE_LABEL: Record<HymnSource, string> = { book: '통일찬송가', custom: '따로 올린 찬송' }
 
@@ -25,6 +30,9 @@ function describeResult(result: ImportResult): string {
   }
   return text
 }
+
+// 오류 문구에서 'Error invoking remote method ...: Error:' 같은 앞부분 떼기
+const cleanError = (e: unknown): string => String(e).replace(/^.*Error: /, '')
 
 // 번호 단위: 교독문은 '번', 찬송가는 '장'
 const unitOf = (c: LibraryCategory): string => (c === 'reading' ? '번' : '장')
@@ -49,6 +57,9 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
   const [renameMode, setRenameMode] = useState(false) // 이름 바꾸기 모드 (번호 버튼)
   const [editingId, setEditingId] = useState<string | null>(null) // 이름 바꾸는 중인 자료
   const [editText, setEditText] = useState('')
+  const [selectedId, setSelectedId] = useState<string | null>(null) // 목록: 페이지를 보고 있는 자료
+  const [pickerId, setPickerId] = useState<string | null>(null) // 번호 버튼: 페이지 골라 넣기 중인 자료
+  const [menu, setMenu] = useState<Menu | null>(null) // 오른쪽 클릭 메뉴
 
   const refresh = async (): Promise<void> => setEntries(await window.api.listLibrary())
 
@@ -62,13 +73,25 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
     )
   }, [])
 
+  // Esc: 메뉴 → 페이지 고르기 → 창 순서로 닫기
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && !busy) onClose()
+      if (e.key !== 'Escape' || busy) return
+      if (menu) setMenu(null)
+      else if (pickerId) setPickerId(null)
+      else onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, busy])
+  }, [onClose, busy, menu, pickerId])
+
+  // 메뉴 바깥을 누르면 메뉴 닫기
+  useEffect(() => {
+    if (!menu) return
+    const close = (): void => setMenu(null)
+    window.addEventListener('click', close)
+    return () => window.removeEventListener('click', close)
+  }, [menu])
 
   const isFavorite = category === 'favorite'
   const isHymn = category === 'hymn'
@@ -76,7 +99,7 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
   const showingBook = isHymn && hymnTab === 'book'
   const showGrid = showingBook || category === 'reading'
 
-  // 화면(분류·탭)이 바뀌면 검색·안내·삭제 모드 초기화
+  // 화면(분류·탭)이 바뀌면 검색·안내·모드 초기화
   const resetView = (): void => {
     setSearch('')
     setMessage('')
@@ -84,6 +107,9 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
     setDeleteMode(false)
     setRenameMode(false)
     setEditingId(null)
+    setSelectedId(null)
+    setPickerId(null)
+    setMenu(null)
   }
 
   const changeCategory = (c: View): void => {
@@ -102,11 +128,14 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
     setMessage('')
     setProgress('')
     try {
-      const result = await window.api.importLibrary(category, isHymn ? hymnTab : 'custom')
+      const result = await window.api.importLibrary(
+        category as LibraryCategory,
+        isHymn ? hymnTab : 'custom'
+      )
       await refresh()
       if (result.imported.length + result.failed.length > 0) setMessage(describeResult(result))
     } catch (e) {
-      setMessage(`올리기 실패: ${String(e)}`)
+      setMessage(`올리기 실패: ${cleanError(e)}`)
     } finally {
       setBusy(false)
       setProgress('')
@@ -124,7 +153,7 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
           : `'${labelOf(entry)}'을(를) 즐겨찾기에 넣었어요 ★`
       )
     } catch (e) {
-      setMessage(`즐겨찾기 실패: ${String(e)}`)
+      setMessage(`즐겨찾기 실패: ${cleanError(e)}`)
     }
   }
 
@@ -150,7 +179,7 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
       setEditingId(null)
     } catch (e) {
       // 같은 이름이 있으면 입력칸을 그대로 두고 안내
-      setMessage(`이름 바꾸기 실패: ${String(e).replace(/^.*Error: /, '')}`)
+      setMessage(`이름 바꾸기 실패: ${cleanError(e)}`)
     }
   }
 
@@ -166,13 +195,26 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
           if (ev.key === 'Enter') saveRename(entry)
           if (ev.key === 'Escape') cancelRename()
         }}
+        onClick={(ev) => ev.stopPropagation()}
         autoFocus
         onFocus={(ev) => ev.target.select()}
       />
-      <button className="lib-add" onClick={() => saveRename(entry)}>
+      <button
+        className="lib-add"
+        onClick={(ev) => {
+          ev.stopPropagation()
+          saveRename(entry)
+        }}
+      >
         확인
       </button>
-      <button className="lib-remove ghost" onClick={cancelRename}>
+      <button
+        className="lib-remove ghost"
+        onClick={(ev) => {
+          ev.stopPropagation()
+          cancelRename()
+        }}
+      >
         취소
       </button>
     </>
@@ -185,9 +227,14 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
       `'${entry.title}'을(를) 자료실에서 지울까요?\n지운 자료는 되돌릴 수 없어요. (저장된 예배 순서에서도 화면이 안 나와요)`
     )
     if (!ok) return
-    await window.api.removeLibrary(entry.id)
-    await refresh()
-    setMessage(`'${entry.title}'을(를) 지웠어요`)
+    try {
+      await window.api.removeLibrary(entry.id)
+      await refresh()
+      if (selectedId === entry.id) setSelectedId(null)
+      setMessage(`'${entry.title}'을(를) 지웠어요`)
+    } catch (e) {
+      setMessage(`지우기 실패: ${cleanError(e)}`)
+    }
   }
 
   // 지금 보고 있는 분류(탭) 전체 지우기 — 두 번 확인
@@ -205,6 +252,8 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
       await refresh()
       setMessage(`${viewTitle} ${inView.length}개를 지웠어요`)
       setDeleteMode(false)
+    } catch (e) {
+      setMessage(`지우기 실패: ${cleanError(e)}`)
     } finally {
       setBusy(false)
     }
@@ -212,9 +261,11 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
 
   // ---------- 추가(송출) ----------
 
-  const add = (entry: LibraryEntry): void => {
-    onAdd(entry)
-    setMessage(`'${labelOf(entry)}'을(를) 추가하고 바로 송출했어요`)
+  // pages 없으면 전체
+  const add = (entry: LibraryEntry, pages?: number[]): void => {
+    onAdd(entry, pages)
+    const what = pages ? `${pages.length}장` : '전체'
+    setMessage(`'${labelOf(entry)}' ${what}을 추가하고 바로 송출했어요`)
   }
 
   // 번호 버튼: 삭제 모드면 지우기, 이름 바꾸기 모드면 이름 칸 열기, 아니면 바로 송출하고 창 닫기
@@ -260,14 +311,209 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
     entries.filter((e) => e.category === 'hymn' && sourceOf(e) === tab).length
   const verseCount = (e: LibraryEntry): number =>
     Math.max(0, ...(e.verses ?? []).map((v) => v ?? 0))
-  const viewTitle = isFavorite ? '즐겨찾기' : isHymn ? SOURCE_LABEL[hymnTab] : KIND_LABEL[category]
+  const viewTitle = isFavorite
+    ? '즐겨찾기'
+    : isHymn
+      ? SOURCE_LABEL[hymnTab]
+      : KIND_LABEL[category as LibraryCategory]
+
+  const selected = entries.find((e) => e.id === selectedId) ?? null
+  const pickerEntry = entries.find((e) => e.id === pickerId) ?? null
   const renaming = entries.find((e) => e.id === editingId) ?? null
 
   const gridHint = deleteMode
     ? '지울 번호를 누르세요'
     : renameMode
       ? '이름을 바꿀 번호를 누르세요'
-      : '번호를 누르면 바로 송출 · 마우스 오른쪽 클릭 = 즐겨찾기 ★'
+      : '번호를 누르면 바로 송출 · 마우스 오른쪽 클릭 = 메뉴 (페이지 골라 넣기 · ★ · 이름 바꾸기)'
+
+  // ---------- 화면 조각 ----------
+
+  // 왼쪽 분류 목록
+  const nav = (
+    <nav className="library-nav">
+      <button
+        className={isFavorite ? 'library-cat favorite active' : 'library-cat favorite'}
+        onClick={() => changeCategory('favorite')}
+        disabled={busy}
+      >
+        <span className="fav-icon">★</span>
+        <span className="cat-name">즐겨찾기</span>
+        <small>{favoriteCount}</small>
+      </button>
+      {LIBRARY_CATEGORIES.map((c) => (
+        <button
+          key={c}
+          className={c === category ? 'library-cat active' : 'library-cat'}
+          onClick={() => changeCategory(c)}
+          disabled={busy}
+        >
+          <span className={`cat-dot ${c}`} />
+          <span className="cat-name">{KIND_LABEL[c]}</span>
+          <small>{countOf(c)}</small>
+        </button>
+      ))}
+    </nav>
+  )
+
+  // 번호 버튼 화면 (통일찬송가 · 교독문)
+  const gridView = pickerEntry ? (
+    <PagePicker
+      entry={pickerEntry}
+      onBack={() => setPickerId(null)}
+      onAdd={(pages) => {
+        onAdd(pickerEntry, pages)
+        onClose()
+      }}
+    />
+  ) : (
+    <>
+      {renaming && (
+        <div className="grid-rename">
+          <span>{labelOf(renaming)}</span>
+          {renameInput(renaming)}
+        </div>
+      )}
+      <p className="hymn-hover">{hovered ? labelOf(hovered) : gridHint}</p>
+      {inView.length === 0 ? (
+        <p className="modal-empty">
+          아직 올린 {viewTitle}이(가) 없어요. <br />
+          &apos;파일 올리기&apos;로 PPT·PDF를 한꺼번에 골라서 올리면 번호 버튼으로 정리돼요.
+        </p>
+      ) : gridList.length === 0 ? (
+        <p className="modal-empty">검색 결과가 없어요</p>
+      ) : (
+        <div className="hymn-grid">
+          {gridList.map((e) => (
+            <button
+              key={e.id}
+              className={`hymn-cell ${category}${deleteMode ? ' deleting' : ''}${renameMode ? ' renaming' : ''}${e.favorite ? ' fav' : ''}`}
+              title={`${labelOf(e)}${e.favorite ? ' ★' : ''}`}
+              onMouseEnter={() => setHovered(e)}
+              onClick={() => clickGrid(e)}
+              onContextMenu={(ev) => {
+                ev.preventDefault() // 오른쪽 클릭 = 메뉴
+                if (!deleteMode) setMenu({ entry: e, x: ev.clientX, y: ev.clientY })
+              }}
+            >
+              {e.number ?? '-'}
+              {e.favorite && <span className="hymn-star">★</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  )
+
+  // 목록 화면 (PPT · 특송 · 기도 · 소식 · 기타 · 따로 올린 찬송 · 즐겨찾기): 왼쪽 목록 + 오른쪽 페이지
+  const listView =
+    inView.length === 0 ? (
+      <p className="modal-empty">
+        {isFavorite ? (
+          <>
+            아직 즐겨찾기가 없어요. <br />
+            자료 옆 ☆를 누르거나, 찬송가·교독문 번호를 오른쪽 클릭해서 ★를 고르면 여기 모여요.
+          </>
+        ) : (
+          <>
+            아직 올린 {viewTitle}이(가) 없어요. <br />
+            &apos;파일 올리기&apos;로 PPT·PDF·사진을 올리거나, 슬라이드 만들기에서 저장할 수 있어요.
+          </>
+        )}
+      </p>
+    ) : list.length === 0 ? (
+      <p className="modal-empty">검색 결과가 없어요</p>
+    ) : (
+      <div className="library-split">
+        <ul className="library-items">
+          {list.map((e) => (
+            <li
+              key={e.id}
+              className={e.id === selectedId ? 'selected' : ''}
+              onClick={() => !deleteMode && editingId !== e.id && setSelectedId(e.id)}
+            >
+              <button
+                className={e.favorite ? 'lib-star on' : 'lib-star'}
+                onClick={(ev) => {
+                  ev.stopPropagation()
+                  toggleFavorite(e)
+                }}
+                title={e.favorite ? '즐겨찾기 빼기' : '즐겨찾기에 넣기'}
+              >
+                {e.favorite ? '★' : '☆'}
+              </button>
+              {isFavorite && (
+                <small className={`order-tag ${e.category}`}>{KIND_LABEL[e.category]}</small>
+              )}
+              {editingId === e.id ? (
+                renameInput(e)
+              ) : (
+                <>
+                  <span className="lib-title" onDoubleClick={() => startRename(e)}>
+                    {isFavorite ? labelOf(e) : e.title}
+                  </span>
+                  {e.custom && <small className="lib-custom">직접 만듦</small>}
+                  <small>
+                    {e.pageCount}장{verseCount(e) > 0 && ` · ${verseCount(e)}절`}
+                  </small>
+                  {!deleteMode && (
+                    <button
+                      className="lib-rename-btn ghost"
+                      onClick={(ev) => {
+                        ev.stopPropagation()
+                        startRename(e)
+                      }}
+                      title="이름 바꾸기 (이름을 더블클릭해도 돼요)"
+                    >
+                      ✎
+                    </button>
+                  )}
+                  {!deleteMode && (
+                    <button
+                      className="lib-add"
+                      onClick={(ev) => {
+                        ev.stopPropagation()
+                        add(e)
+                      }}
+                      title="전체를 바로 추가"
+                    >
+                      송출
+                    </button>
+                  )}
+                  {!isFavorite && (
+                    <button
+                      className="lib-remove ghost"
+                      onClick={(ev) => {
+                        ev.stopPropagation()
+                        remove(e)
+                      }}
+                      title="자료실에서 지우기"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="library-pages">
+          {selected ? (
+            <PagePicker
+              key={selected.id}
+              entry={selected}
+              onAdd={(pages) => add(selected, pages)}
+            />
+          ) : (
+            <p className="picker-empty">
+              왼쪽에서 자료를 누르면 페이지가 보여요.
+              <br />
+              [송출]을 누르면 전체가 바로 들어가요.
+            </p>
+          )}
+        </div>
+      </div>
+    )
 
   return (
     <div className="modal-backdrop" onClick={() => !busy && onClose()}>
@@ -280,29 +526,7 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
         </div>
 
         <div className="library-body">
-          <nav className="library-nav">
-            <button
-              className={isFavorite ? 'library-cat favorite active' : 'library-cat favorite'}
-              onClick={() => changeCategory('favorite')}
-              disabled={busy}
-            >
-              <span className="fav-icon">★</span>
-              <span className="cat-name">즐겨찾기</span>
-              <small>{favoriteCount}</small>
-            </button>
-            {LIBRARY_CATEGORIES.map((c) => (
-              <button
-                key={c}
-                className={c === category ? 'library-cat active' : 'library-cat'}
-                onClick={() => changeCategory(c)}
-                disabled={busy}
-              >
-                <span className={`cat-dot ${c}`} />
-                <span className="cat-name">{KIND_LABEL[c]}</span>
-                <small>{countOf(c)}</small>
-              </button>
-            ))}
-          </nav>
+          {nav}
 
           <div className="library-content">
             {isHymn && (
@@ -371,131 +595,78 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
             {busy && <p className="library-progress">{progress || '처리 중…'}</p>}
             {message && <p className="library-message">{message}</p>}
 
-            <input
-              className="library-search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={
-                isFavorite
-                  ? '즐겨찾기에서 찾기 (제목·번호)'
-                  : showGrid
-                    ? `번호로 찾기 (예: ${category === 'reading' ? '23' : '304'})`
-                    : `${viewTitle} 제목 검색`
-              }
-              autoFocus
-            />
-
-            {showGrid ? (
-              <>
-                {renaming && (
-                  <div className="grid-rename">
-                    <span>{labelOf(renaming)}</span>
-                    {renameInput(renaming)}
-                  </div>
-                )}
-                <p className="hymn-hover">{hovered ? labelOf(hovered) : gridHint}</p>
-                {inView.length === 0 ? (
-                  <p className="modal-empty">
-                    아직 올린 {viewTitle}이(가) 없어요. <br />
-                    &apos;파일 올리기&apos;로 PPT·PDF를 한꺼번에 골라서 올리면 번호 버튼으로
-                    정리돼요.
-                  </p>
-                ) : gridList.length === 0 ? (
-                  <p className="modal-empty">검색 결과가 없어요</p>
-                ) : (
-                  <div className="hymn-grid">
-                    {gridList.map((e) => (
-                      <button
-                        key={e.id}
-                        className={`hymn-cell ${category}${deleteMode ? ' deleting' : ''}${renameMode ? ' renaming' : ''}${e.favorite ? ' fav' : ''}`}
-                        title={`${labelOf(e)}${e.favorite ? ' ★' : ''}`}
-                        onMouseEnter={() => setHovered(e)}
-                        onClick={() => clickGrid(e)}
-                        onContextMenu={(ev) => {
-                          ev.preventDefault() // 오른쪽 클릭 = 즐겨찾기 켜기·끄기
-                          if (!deleteMode) toggleFavorite(e)
-                        }}
-                      >
-                        {e.number ?? '-'}
-                        {e.favorite && <span className="hymn-star">★</span>}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </>
-            ) : inView.length === 0 ? (
-              <p className="modal-empty">
-                {isFavorite ? (
-                  <>
-                    아직 즐겨찾기가 없어요. <br />
-                    자료 옆 ☆를 누르거나, 찬송가·교독문 번호를 마우스 오른쪽 클릭하면 여기 모여요.
-                  </>
-                ) : (
-                  <>
-                    아직 올린 {viewTitle}이(가) 없어요. <br />
-                    &apos;파일 올리기&apos;로 PPT·PDF·사진을 올리거나, 슬라이드 만들기에서 저장할 수
-                    있어요.
-                  </>
-                )}
-              </p>
-            ) : list.length === 0 ? (
-              <p className="modal-empty">검색 결과가 없어요</p>
-            ) : (
-              <ul className="library-items">
-                {list.map((e) => (
-                  <li key={e.id}>
-                    <button
-                      className={e.favorite ? 'lib-star on' : 'lib-star'}
-                      onClick={() => toggleFavorite(e)}
-                      title={e.favorite ? '즐겨찾기 빼기' : '즐겨찾기에 넣기'}
-                    >
-                      {e.favorite ? '★' : '☆'}
-                    </button>
-                    {isFavorite && (
-                      <small className={`order-tag ${e.category}`}>{KIND_LABEL[e.category]}</small>
-                    )}
-                    {editingId === e.id ? (
-                      renameInput(e)
-                    ) : (
-                      <>
-                        <span className="lib-title" onDoubleClick={() => startRename(e)}>
-                          {isFavorite ? labelOf(e) : e.title}
-                        </span>
-                        {e.custom && <small className="lib-custom">직접 만듦</small>}
-                        <small>
-                          {e.pageCount}장{verseCount(e) > 0 && ` · ${verseCount(e)}절`}
-                        </small>
-                        {!deleteMode && (
-                          <button
-                            className="lib-rename-btn ghost"
-                            onClick={() => startRename(e)}
-                            title="이름 바꾸기 (이름을 더블클릭해도 돼요)"
-                          >
-                            ✎
-                          </button>
-                        )}
-                        {!deleteMode && (
-                          <button className="lib-add" onClick={() => add(e)}>
-                            송출
-                          </button>
-                        )}
-                      </>
-                    )}
-                    {!isFavorite && editingId !== e.id && (
-                      <button
-                        className="lib-remove ghost"
-                        onClick={() => remove(e)}
-                        title="자료실에서 지우기"
-                      >
-                        ✕
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
+            {!pickerEntry && (
+              <input
+                className="library-search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={
+                  isFavorite
+                    ? '즐겨찾기에서 찾기 (제목·번호)'
+                    : showGrid
+                      ? `번호로 찾기 (예: ${category === 'reading' ? '23' : '304'})`
+                      : `${viewTitle} 제목 검색`
+                }
+                autoFocus
+              />
             )}
+
+            {showGrid && !isFavorite ? gridView : listView}
           </div>
         </div>
+
+        {/* 번호 버튼 오른쪽 클릭 메뉴 */}
+        {menu && (
+          <div
+            className="context-menu"
+            style={{ left: menu.x, top: menu.y }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="context-title">{labelOf(menu.entry)}</p>
+            <button
+              onClick={() => {
+                onAdd(menu.entry)
+                onClose()
+              }}
+            >
+              ▶ 바로 송출
+            </button>
+            <button
+              onClick={() => {
+                setPickerId(menu.entry.id)
+                setMenu(null)
+              }}
+            >
+              ▦ 페이지 골라 넣기
+            </button>
+            <button
+              onClick={() => {
+                toggleFavorite(menu.entry)
+                setMenu(null)
+              }}
+            >
+              {menu.entry.favorite ? '★ 즐겨찾기 빼기' : '☆ 즐겨찾기에 넣기'}
+            </button>
+            <button
+              onClick={() => {
+                startRename(menu.entry)
+                setMenu(null)
+              }}
+            >
+              ✎ 이름 바꾸기
+            </button>
+            <button
+              className="danger"
+              onClick={() => {
+                const target = menu.entry
+                setMenu(null)
+                remove(target)
+              }}
+            >
+              ✕ 자료실에서 지우기
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )

@@ -5,6 +5,7 @@ export const KIND_LABEL: Record<ServiceItem['kind'], string> = {
   bible: '성경',
   hymn: '찬송가',
   reading: '교독문',
+  ppt: 'PPT',
   special: '특송',
   prayer: '기도',
   notice: '소식',
@@ -12,4 +13,4 @@ export const KIND_LABEL: Record<ServiceItem['kind'], string> = {
 }
 
 // 자료실 분류 (화면에 보일 순서대로, 기타는 맨 끝)
-export const LIBRARY_CATEGORIES: LibraryCategory[] = ['hymn', 'reading', 'special', 'prayer', 'notice', 'etc']
+export const LIBRARY_CATEGORIES: LibraryCategory[] = ['hymn', 'reading', 'ppt', 'special', 'prayer', 'notice', 'etc']
