@@ -6,6 +6,7 @@ import type {
   ServiceFile,
   ServiceItem,
   ServiceTemplate,
+  ShareStatus,
   Slide,
   SplitSlide,
   TextSlide,
@@ -65,6 +66,7 @@ function App(): React.JSX.Element {
   // ---- 화면 설정 · TV ----
   const [display, setDisplay] = useState<DisplaySettings>(DEFAULT_DISPLAY)
   const [tv, setTv] = useState<TvStatus | null>(null)
+  const [share, setShare] = useState<ShareStatus | null>(null) // 자료 공유 상태 (보기만 하기 모드 표시용)
 
   // ---- 순서 · 송출 ----
   const [query, setQuery] = useState('')
@@ -98,6 +100,7 @@ function App(): React.JSX.Element {
 
   useEffect(() => {
     window.api.getDisplay().then(setDisplay)
+    window.api.getShareStatus().then(setShare)
   }, [])
 
   const updateDisplay = (next: DisplaySettings): void => {
@@ -114,7 +117,12 @@ function App(): React.JSX.Element {
 
   // ---------- 저장 · 불러오기 ----------
 
-  const currentService = (): ServiceFile => ({ version: 1, name: serviceName, date: serviceDate, items })
+  const currentService = (): ServiceFile => ({
+    version: 1,
+    name: serviceName,
+    date: serviceDate,
+    items
+  })
 
   useEffect(() => {
     window.api
@@ -366,16 +374,16 @@ function App(): React.JSX.Element {
     })
   }
 
-  const removeItem = (id: string): void => {
-    setItems((prev) => prev.filter((it) => it.id !== id))
-    if (id === activeId) setActiveId(null)
-  }
-
   // 예배 순서 항목 이름 바꾸기 (그 예배 순서에만 적용 · 자료실 원본은 그대로)
   const renameItem = (id: string, title: string): void => {
     const clean = title.trim()
     if (!clean) return
     setItems((prev) => prev.map((it) => (it.id === id ? { ...it, title: clean } : it)))
+  }
+
+  const removeItem = (id: string): void => {
+    setItems((prev) => prev.filter((it) => it.id !== id))
+    if (id === activeId) setActiveId(null)
   }
 
   const reorderItem = (id: string, toIndex: number): void => {
@@ -428,7 +436,12 @@ function App(): React.JSX.Element {
     setEditorOpen(true)
   }
 
-  const finishEditor = (title: string, kind: EditorKind, customSlides: CustomSlide[], goLive: boolean): void => {
+  const finishEditor = (
+    title: string,
+    kind: EditorKind,
+    customSlides: CustomSlide[],
+    goLive: boolean
+  ): void => {
     setEditorOpen(false)
 
     // 편집: 같은 자리에서 내용만 바꾸기
@@ -523,6 +536,23 @@ function App(): React.JSX.Element {
           <div className="brand">Yehyang Worship</div>
           <UpdateBadge />
         </div>
+        {/* 공유 폴더: 다른 컴퓨터에서 켜져 있어서 '보기만 하기'로 열었을 때 */}
+        {share?.readOnly && (
+          <span
+            className="readonly-badge"
+            title="다른 컴퓨터에서 켜져 있어서 저장하지 않아요. 송출은 돼요."
+          >
+            보기만 하기 · 저장 안 됨
+          </span>
+        )}
+        {share?.usingLocalFallback && (
+          <span
+            className="readonly-badge"
+            title="공유 폴더를 찾지 못해서 이번만 이 컴퓨터 자료로 열었어요"
+          >
+            공유 폴더 없음 · 이 컴퓨터 자료
+          </span>
+        )}
         <ServiceBar
           name={serviceName}
           date={serviceDate}
@@ -596,7 +626,11 @@ function App(): React.JSX.Element {
       {/* ========== 가운데: 지금 TV 화면 (또는 분할 작업 화면) ========== */}
       <section className={splitOpen ? 'center panel' : 'center panel live-view'}>
         {splitOpen ? (
-          <SplitBuilder display={display} onCancel={() => setSplitOpen(false)} onDone={finishSplit} />
+          <SplitBuilder
+            display={display}
+            onCancel={() => setSplitOpen(false)}
+            onDone={finishSplit}
+          />
         ) : (
           <>
             <div className="center-head">
@@ -625,7 +659,10 @@ function App(): React.JSX.Element {
               <button onClick={next} disabled={!activeItem}>
                 다음 ▶ <kbd>→</kbd>
               </button>
-              <button className={blackout ? 'blackout-btn on' : 'blackout-btn'} onClick={toggleBlackout}>
+              <button
+                className={blackout ? 'blackout-btn on' : 'blackout-btn'}
+                onClick={toggleBlackout}
+              >
                 {blackout ? '블랙 해제' : '블랙'} <kbd>B</kbd>
               </button>
               {/* 고른 항목이 직접 만든 슬라이드면 편집 버튼 */}
@@ -653,7 +690,9 @@ function App(): React.JSX.Element {
           <SlideCanvas
             slide={upcoming}
             display={display}
-            overlay={!activeItem ? '예배 순서에서 고르세요' : !upcoming ? '마지막 장이에요' : undefined}
+            overlay={
+              !activeItem ? '예배 순서에서 고르세요' : !upcoming ? '마지막 장이에요' : undefined
+            }
           />
         </div>
 
@@ -661,10 +700,18 @@ function App(): React.JSX.Element {
       </aside>
 
       {/* ========== 아래: 페이지 줄 ========== */}
-      {activeItem && <PageStrip item={activeItem} index={index} started={started} onSelect={show} />}
+      {activeItem && (
+        <PageStrip item={activeItem} index={index} started={started} onSelect={show} />
+      )}
 
       {/* ========== 창(모달) ========== */}
-      {browserOpen && <ServiceBrowser onPick={pickService} onClose={() => setBrowserOpen(false)} />}
+      {browserOpen && (
+        <ServiceBrowser
+          myComputer={share?.computerName ?? ''}
+          onPick={pickService}
+          onClose={() => setBrowserOpen(false)}
+        />
+      )}
       {templateOpen && (
         <TemplateModal
           currentName={serviceName}

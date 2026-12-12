@@ -1,12 +1,16 @@
-import { app, dialog } from 'electron'
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { dialog } from 'electron'
+import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ServiceItem, ServiceTemplate } from '../shared/types'
+import { assertWritable, dataDir } from './paths'
 
-// 템플릿 위치: C:\Users\이름\AppData\Roaming\church-presenter\templates.json
-const templatesFile = (): string => join(app.getPath('userData'), 'templates.json')
+// 템플릿 위치: 자료 폴더\templates.json (공유 폴더면 집에서 만든 템플릿도 보임)
+const templatesFile = (): string => join(dataDir(), 'templates.json')
 
 let templates: ServiceTemplate[] = []
+let fileTime = 0 // 마지막으로 읽은 파일 시각
+
+const mtime = (): number => (existsSync(templatesFile()) ? statSync(templatesFile()).mtimeMs : 0)
 
 // 읽은 데이터가 진짜 템플릿인지 검사 (타입 가드)
 function isTemplate(data: unknown): data is ServiceTemplate {
@@ -20,10 +24,12 @@ function saveFile(): void {
   const temp = `${file}.tmp`
   writeFileSync(temp, JSON.stringify(templates, null, 2))
   renameSync(temp, file)
+  fileTime = mtime()
 }
 
 // 프로그램 시작 시 한 번 불러오기
 export function loadTemplates(): void {
+  fileTime = mtime()
   try {
     if (!existsSync(templatesFile())) return
     const data = JSON.parse(readFileSync(templatesFile(), 'utf-8'))
@@ -33,7 +39,9 @@ export function loadTemplates(): void {
   }
 }
 
+// 다른 컴퓨터가 바꿨으면(공유 폴더) 다시 읽기
 export function listTemplates(): ServiceTemplate[] {
+  if (mtime() > fileTime) loadTemplates()
   return templates
 }
 
@@ -43,6 +51,7 @@ export async function saveTemplate(
   name: string,
   items: ServiceItem[]
 ): Promise<ServiceTemplate[] | null> {
+  assertWritable()
   // 화면에서 온 값은 검사해서 사용
   const clean = String(name ?? '').trim()
   if (!clean) throw new Error('템플릿 이름을 입력해주세요')
@@ -68,6 +77,7 @@ export async function saveTemplate(
 }
 
 export function deleteTemplate(name: string): ServiceTemplate[] {
+  assertWritable()
   templates = templates.filter((t) => t.name !== name)
   saveFile()
   return templates

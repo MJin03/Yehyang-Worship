@@ -15,7 +15,9 @@ import type {
   CustomSlide,
   ServiceItem,
   ServiceTemplate,
-  UpdateStatus
+  UpdateStatus,
+  ShareStatus,
+  InboxFile
 } from '../shared/types'
 
 declare global {
@@ -55,14 +57,33 @@ declare global {
       pickBackground: () => Promise<string | null>
 
       removeLibraryMany: (ids: string[]) => Promise<void>
-      saveCustomToLibrary: (category: LibraryCategory, title: string, slides: CustomSlide[]) => Promise<LibraryEntry>
-      
+      saveCustomToLibrary: (
+        category: LibraryCategory,
+        title: string,
+        slides: CustomSlide[]
+      ) => Promise<LibraryEntry>
+
       // 예배 순서 템플릿
       listTemplates: () => Promise<ServiceTemplate[]>
       saveTemplate: (name: string, items: ServiceItem[]) => Promise<ServiceTemplate[] | null>
       deleteTemplate: (name: string) => Promise<ServiceTemplate[]>
 
-      
+      // 받은 자료함
+      listInbox: () => Promise<InboxFile[]>
+      openInbox: () => void
+      importInbox: (
+        name: string,
+        category: LibraryCategory,
+        source: HymnSource
+      ) => Promise<ImportResult>
+
+      // 자료 공유 (구글 드라이브)
+      getShareStatus: () => Promise<ShareStatus>
+      chooseSharedFolder: () => Promise<boolean>
+      stopSharing: () => Promise<boolean>
+      renameComputer: (name: string) => Promise<ShareStatus>
+      reloadData: () => Promise<ShareStatus>
+
       // 버전 · 자동 업데이트
       getAppVersion: () => Promise<string>
       getUpdateStatus: () => Promise<UpdateStatus>

@@ -39,7 +39,7 @@ export type BibleBookInfo = {
 
 // ---------- 자료실 ----------
 
-// 자료실 분류: 찬송가 / 교독문 / 특송 / 기도 / 광고 / 기타
+// 자료실 분류: 찬송가 / 교독문 / PPT / 특송 / 기도 / 소식 / 기타
 export type LibraryCategory = 'hymn' | 'reading' | 'ppt' | 'special' | 'prayer' | 'notice' | 'etc'
 
 // 찬송가 출처: 성경책 찬송가 / 따로 올린 찬송
@@ -54,7 +54,7 @@ export type LibraryEntry = {
   source?: HymnSource // 찬송가만: 성경책 / 따로 올린
   number?: number // 성경책 찬송가·교독문 번호
   custom?: CustomSlide[] // 직접 만든 슬라이드면 내용 그대로 (이미지 대신)
-  favorite?: boolean // 즐겨찾기(★)
+  favorite?: boolean // 즐겨찾기 (★)
 }
 
 export type ImportResult = {
@@ -80,6 +80,7 @@ export type ServiceFile = {
   date: string // 'YYYY-MM-DD'
   items: ServiceItem[]
   savedAt?: string
+  computer?: string // 저장한 컴퓨터 이름 (공유 폴더에서 '집에서 만든 예배' 표시용)
 }
 
 // 예배 순서 템플릿 (예: '주일 예배' 순서를 틀로 저장)
@@ -88,7 +89,14 @@ export type ServiceTemplate = {
   items: ServiceItem[]
   savedAt: string
 }
-export type ServiceSummary = { date: string; name: string; count: number }
+
+export type ServiceSummary = {
+  date: string
+  name: string
+  count: number
+  computer?: string // 저장한 컴퓨터
+  savedAt?: string // 저장한 시각
+}
 export type ServiceMonth = { month: string; services: ServiceSummary[] }
 export type ServiceYear = { year: string; months: ServiceMonth[] }
 
@@ -124,15 +132,15 @@ export type TextBox = {
   size: number // 글자 크기 (화면 세로의 %)
   font: FontKey
   color: string
-  bold: boolean // 글 상자 전체 굵게
-  italic?: boolean // 글 상자 전체 기울임
+  bold: boolean // 글상자 전체 굵게
+  italic?: boolean // 글상자 전체 기울임
   underline?: boolean // 글상자 전체 밑줄
-  runs?: TextRun[] // 글자 일부만 꾸민 경우 (없으면 전체 꾸밈)
+  runs?: TextRun[] // 글자 일부만 꾸민 경우 (없으면 text 전체가 같은 모양)
   align: 'left' | 'center' | 'right'
   shadow: boolean // 글자 그림자 (이미지 배경에서 잘 보이게)
 }
 
-// 글상자 안의 글자 조각 (일부만 굵게·기울임·밑줄). 조각들을 이으면 text와 동일
+// 글상자 안의 글자 조각 (일부만 굵게·기울임·밑줄). 조각들을 이으면 text와 같아요
 export type TextRun = {
   text: string
   bold?: boolean
@@ -150,14 +158,32 @@ export type CustomSlide = {
   background: SlideBackground
   boxes: TextBox[]
 }
-
 // ---------- 자동 업데이트 ----------
 
 // idle: 아직 확인 전 / checking: 확인 중 / none: 최신 버전 / downloading: 새 버전 받는 중
 // ready: 받기 끝 (다시 시작하면 설치) / error: 확인 실패 (인터넷 없음 등)
 export type UpdateStatus = {
   state: 'idle' | 'checking' | 'none' | 'downloading' | 'ready' | 'error'
-  version?: string // 새 버전 번호
-  percent?: number // 받은 정도
+  version?: string // 새 버전 번호 (예: '1.0.2')
+  percent?: number // 받은 정도 (0~100)
   message?: string // 오류 내용
+}
+
+// ---------- 자료 공유 (구글 드라이브 등) ----------
+
+export type ShareStatus = {
+  shared: boolean // 공유 폴더를 쓰는 중인지
+  dataDir: string // 지금 자료를 읽고 쓰는 폴더
+  localDir: string // 이 컴퓨터 폴더 (%APPDATA%\church-presenter)
+  computerName: string // 이 컴퓨터 이름 (예: '교회 노트북')
+  readOnly: boolean // 보기만 하기 모드
+  usingLocalFallback: boolean // 공유 폴더를 못 찾아서 이번만 이 컴퓨터 자료로 연 경우
+  loadedAt: string // 마지막으로 자료를 읽은 시각
+}
+
+// 받은 자료함에 들어온 파일 하나
+export type InboxFile = {
+  name: string // 파일 이름
+  size: number // 바이트
+  modifiedAt: string // 들어온(바뀐) 시각
 }

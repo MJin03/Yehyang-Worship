@@ -3,11 +3,12 @@ import { toDotted, weekdayLabel } from '../../../shared/dates'
 import type { ServiceYear } from '../../../shared/types'
 
 type Props = {
+  myComputer: string // 이 컴퓨터 이름 (다른 컴퓨터에서 저장한 예배를 눈에 띄게)
   onPick: (date: string) => void
   onClose: () => void
 }
 
-function ServiceBrowser({ onPick, onClose }: Props): React.JSX.Element {
+function ServiceBrowser({ myComputer, onPick, onClose }: Props): React.JSX.Element {
   const [years, setYears] = useState<ServiceYear[] | null>(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -75,7 +76,10 @@ function ServiceBrowser({ onPick, onClose }: Props): React.JSX.Element {
             const yearOpen = openYears.has(y.year)
             return (
               <section key={y.year} className="tree-year">
-                <button className="tree-toggle year" onClick={() => setOpenYears((s) => toggle(s, y.year))}>
+                <button
+                  className="tree-toggle year"
+                  onClick={() => setOpenYears((s) => toggle(s, y.year))}
+                >
                   <span className="tree-arrow">{yearOpen ? '▾' : '▸'}</span>
                   {y.year}년
                 </button>
@@ -103,6 +107,23 @@ function ServiceBrowser({ onPick, onClose }: Props): React.JSX.Element {
                                     {toDotted(s.date)} ({weekdayLabel(s.date)})
                                   </span>
                                   <span className="tree-name">{s.name}</span>
+                                  {/* 어느 컴퓨터에서 저장했는지 (다른 컴퓨터면 파란색) */}
+                                  {s.computer && (
+                                    <span
+                                      className={
+                                        s.computer === myComputer
+                                          ? 'tree-computer'
+                                          : 'tree-computer other'
+                                      }
+                                      title={
+                                        s.savedAt
+                                          ? `저장: ${new Date(s.savedAt).toLocaleString()}`
+                                          : ''
+                                      }
+                                    >
+                                      💻 {s.computer}
+                                    </span>
+                                  )}
                                   <small>{s.count}개</small>
                                 </button>
                                 <button

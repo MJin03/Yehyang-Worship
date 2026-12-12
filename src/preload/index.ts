@@ -16,7 +16,9 @@ import type {
   CustomSlide,
   ServiceItem,
   ServiceTemplate,
-  UpdateStatus
+  UpdateStatus,
+  ShareStatus,
+  InboxFile
 } from '../shared/types'
 
 const api = {
@@ -24,7 +26,8 @@ const api = {
   showSlide: (slide: Slide | null): void => ipcRenderer.send('show-slide', slide),
   getCurrentSlide: (): Promise<Slide | null> => ipcRenderer.invoke('slide-get'),
   onSlide: (callback: (slide: Slide | null) => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, slide: Slide | null): void => callback(slide)
+    const listener = (_event: Electron.IpcRendererEvent, slide: Slide | null): void =>
+      callback(slide)
     ipcRenderer.on('slide', listener)
     return () => ipcRenderer.removeListener('slide', listener)
   },
@@ -52,16 +55,24 @@ const api = {
   getBibleStructure: (): Promise<BibleBookInfo[]> => ipcRenderer.invoke('bible-structure'),
 
   // ---- 자료실 ----
-  removeLibraryMany: (ids: string[]): Promise<void> => ipcRenderer.invoke('library-remove-many', ids),
-  renameLibrary: (id: string, title: string): Promise<LibraryEntry[]> => ipcRenderer.invoke('library-rename', id, title),
-  setFavorite: (id: string, on: boolean) : Promise<LibraryEntry[]> => ipcRenderer.invoke('library-favorite', id, on),
-  saveCustomToLibrary: (category: LibraryCategory, title: string, slides: CustomSlide[]): Promise<LibraryEntry> =>
-    ipcRenderer.invoke('library-save-custom', category, title, slides),
+  removeLibraryMany: (ids: string[]): Promise<void> =>
+    ipcRenderer.invoke('library-remove-many', ids),
+  saveCustomToLibrary: (
+    category: LibraryCategory,
+    title: string,
+    slides: CustomSlide[]
+  ): Promise<LibraryEntry> => ipcRenderer.invoke('library-save-custom', category, title, slides),
   pickBackground: (): Promise<string | null> => ipcRenderer.invoke('background-pick'),
   listLibrary: (): Promise<LibraryEntry[]> => ipcRenderer.invoke('library-list'),
   removeLibrary: (id: string): Promise<void> => ipcRenderer.invoke('library-remove', id),
-  importLibrary: (category: LibraryCategory, source: HymnSource = 'custom'): Promise<ImportResult> =>
-    ipcRenderer.invoke('library-import', category, source),
+  renameLibrary: (id: string, title: string): Promise<LibraryEntry[]> =>
+    ipcRenderer.invoke('library-rename', id, title),
+  setFavorite: (id: string, on: boolean): Promise<LibraryEntry[]> =>
+    ipcRenderer.invoke('library-favorite', id, on),
+  importLibrary: (
+    category: LibraryCategory,
+    source: HymnSource = 'custom'
+  ): Promise<ImportResult> => ipcRenderer.invoke('library-import', category, source),
   onImportProgress: (callback: (p: ImportProgress) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, p: ImportProgress): void => callback(p)
     ipcRenderer.on('import-progress', listener)
@@ -71,7 +82,8 @@ const api = {
   // ---- 예배 순서 저장 ----
   autosaveService: (data: ServiceFile): void => ipcRenderer.send('service-autosave', data),
   loadAutosave: (): Promise<ServiceFile | null> => ipcRenderer.invoke('service-load-autosave'),
-  saveService: (data: ServiceFile): Promise<string | null> => ipcRenderer.invoke('service-save', data),
+  saveService: (data: ServiceFile): Promise<string | null> =>
+    ipcRenderer.invoke('service-save', data),
   listServices: (): Promise<ServiceYear[]> => ipcRenderer.invoke('service-list'),
   loadService: (date: string): Promise<ServiceFile> => ipcRenderer.invoke('service-load', date),
   deleteService: (date: string): Promise<void> => ipcRenderer.invoke('service-delete', date),
@@ -82,7 +94,23 @@ const api = {
     ipcRenderer.invoke('template-save', name, items),
   deleteTemplate: (name: string): Promise<ServiceTemplate[]> =>
     ipcRenderer.invoke('template-delete', name),
-  
+
+  // ---- 받은 자료함 ----
+  listInbox: (): Promise<InboxFile[]> => ipcRenderer.invoke('inbox-list'),
+  openInbox: (): void => ipcRenderer.send('inbox-open'),
+  importInbox: (
+    name: string,
+    category: LibraryCategory,
+    source: HymnSource
+  ): Promise<ImportResult> => ipcRenderer.invoke('inbox-import', name, category, source),
+
+  // ---- 자료 공유 (구글 드라이브) ----
+  getShareStatus: (): Promise<ShareStatus> => ipcRenderer.invoke('share-status'),
+  chooseSharedFolder: (): Promise<boolean> => ipcRenderer.invoke('share-choose'),
+  stopSharing: (): Promise<boolean> => ipcRenderer.invoke('share-stop'),
+  renameComputer: (name: string): Promise<ShareStatus> => ipcRenderer.invoke('share-rename', name),
+  reloadData: (): Promise<ShareStatus> => ipcRenderer.invoke('share-reload'),
+
   // ---- 버전 · 자동 업데이트 ----
   getAppVersion: (): Promise<string> => ipcRenderer.invoke('app-version'),
   getUpdateStatus: (): Promise<UpdateStatus> => ipcRenderer.invoke('update-status-get'),

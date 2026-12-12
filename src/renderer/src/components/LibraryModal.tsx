@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react'
-import type { HymnSource, ImportResult, LibraryCategory, LibraryEntry } from '../../../shared/types'
+import type {
+  HymnSource,
+  ImportResult,
+  InboxFile,
+  LibraryCategory,
+  LibraryEntry
+} from '../../../shared/types'
 import { KIND_LABEL, LIBRARY_CATEGORIES } from '../labels'
 import { compareTitle } from '../sortTitles'
 import PagePicker from './PagePicker'
@@ -10,8 +16,8 @@ type Props = {
   onClose: () => void
 }
 
-// 왼쪽 목록에서 고를 수 있는 것: 즐겨찾기 + 자료실 분류들
-type View = 'favorite' | LibraryCategory
+// 왼쪽 목록에서 고를 수 있는 것: 즐겨찾기 + 자료실 분류들 + 받은 자료함
+type View = 'favorite' | 'inbox' | LibraryCategory
 
 // 오른쪽 클릭 메뉴 (번호 버튼)
 type Menu = { entry: LibraryEntry; x: number; y: number }
@@ -44,6 +50,16 @@ function labelOf(e: LibraryEntry): string {
   return e.title.trim() === String(e.number) ? num : `${num} · ${e.title}`
 }
 
+const sizeText = (bytes: number): string =>
+  bytes > 1024 * 1024
+    ? `${(bytes / 1024 / 1024).toFixed(1)}MB`
+    : `${Math.max(1, Math.round(bytes / 1024))}KB`
+
+const timeText = (iso: string): string => {
+  const d = new Date(iso)
+  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
 function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
   const [entries, setEntries] = useState<LibraryEntry[]>([])
   const [category, setCategory] = useState<View>('hymn')
@@ -60,11 +76,15 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
   const [selectedId, setSelectedId] = useState<string | null>(null) // 목록: 페이지를 보고 있는 자료
   const [pickerId, setPickerId] = useState<string | null>(null) // 번호 버튼: 페이지 골라 넣기 중인 자료
   const [menu, setMenu] = useState<Menu | null>(null) // 오른쪽 클릭 메뉴
+  const [inbox, setInbox] = useState<InboxFile[]>([]) // 받은 자료함
+  const [inboxCategory, setInboxCategory] = useState<Record<string, LibraryCategory>>({})
 
   const refresh = async (): Promise<void> => setEntries(await window.api.listLibrary())
+  const refreshInbox = async (): Promise<void> => setInbox(await window.api.listInbox())
 
   useEffect(() => {
     refresh()
+    refreshInbox()
   }, [])
 
   useEffect(() => {
@@ -94,6 +114,7 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
   }, [menu])
 
   const isFavorite = category === 'favorite'
+  const isInbox = category === 'inbox'
   const isHymn = category === 'hymn'
   const sourceOf = (e: LibraryEntry): HymnSource => e.source ?? 'custom'
   const showingBook = isHymn && hymnTab === 'book'
@@ -115,6 +136,7 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
   const changeCategory = (c: View): void => {
     setCategory(c)
     resetView()
+    if (c === 'inbox') refreshInbox()
   }
 
   const changeHymnTab = (tab: HymnSource): void => {
@@ -123,7 +145,7 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
   }
 
   const upload = async (): Promise<void> => {
-    if (isFavorite) return
+    if (isFavorite || isInbox) return
     setBusy(true)
     setMessage('')
     setProgress('')
@@ -282,6 +304,27 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
     onClose()
   }
 
+  // ---------- 받은 자료함 ----------
+
+  const inboxCategoryOf = (name: string): LibraryCategory => inboxCategory[name] ?? 'ppt'
+
+  const importFromInbox = async (file: InboxFile): Promise<void> => {
+    const target = inboxCategoryOf(file.name)
+    setBusy(true)
+    setMessage('')
+    setProgress('')
+    try {
+      const result = await window.api.importInbox(file.name, target, 'custom')
+      await Promise.all([refresh(), refreshInbox()])
+      setMessage(`${KIND_LABEL[target]}에 넣었어요 · ${describeResult(result)}`)
+    } catch (e) {
+      setMessage(`넣기 실패: ${cleanError(e)}`)
+    } finally {
+      setBusy(false)
+      setProgress('')
+    }
+  }
+
   // ---- 지금 보이는 목록 ----
   const keyword = search.replace(/\s+/g, '').toLowerCase()
   const inView = isFavorite
@@ -313,9 +356,11 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
     Math.max(0, ...(e.verses ?? []).map((v) => v ?? 0))
   const viewTitle = isFavorite
     ? '즐겨찾기'
-    : isHymn
-      ? SOURCE_LABEL[hymnTab]
-      : KIND_LABEL[category as LibraryCategory]
+    : isInbox
+      ? '받은 자료함'
+      : isHymn
+        ? SOURCE_LABEL[hymnTab]
+        : KIND_LABEL[category as LibraryCategory]
 
   const selected = entries.find((e) => e.id === selectedId) ?? null
   const pickerEntry = entries.find((e) => e.id === pickerId) ?? null
@@ -353,7 +398,74 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
           <small>{countOf(c)}</small>
         </button>
       ))}
+      <button
+        className={isInbox ? 'library-cat inbox active' : 'library-cat inbox'}
+        onClick={() => changeCategory('inbox')}
+        disabled={busy}
+      >
+        <span className="fav-icon">📥</span>
+        <span className="cat-name">받은 자료함</span>
+        <small className={inbox.length > 0 ? 'inbox-count' : ''}>{inbox.length}</small>
+      </button>
     </nav>
+  )
+
+  // 받은 자료함 화면
+  const inboxView = (
+    <div className="library-content">
+      <div className="library-top">
+        <strong>받은 자료함</strong>
+        <span className="library-count">{inbox.length}개</span>
+        <div className="library-actions">
+          <button className="ghost" onClick={refreshInbox} disabled={busy}>
+            새로고침
+          </button>
+          <button className="library-upload" onClick={() => window.api.openInbox()}>
+            폴더 열기
+          </button>
+        </div>
+      </div>
+      <p className="settings-note">
+        자료 폴더의 &apos;받은 자료함&apos; 폴더에 PPT·PDF·사진을 넣으면 여기 떠요. 공유 폴더(구글
+        드라이브)를 쓰면 집 컴퓨터나 휴대폰에서도 넣을 수 있어요. 넣은 파일은 &apos;넣은 자료&apos;
+        폴더로 옮겨져요.
+      </p>
+      {busy && <p className="library-progress">{progress || '변환 중…'}</p>}
+      {message && <p className="library-message">{message}</p>}
+      {inbox.length === 0 ? (
+        <p className="modal-empty">받은 자료가 없어요.</p>
+      ) : (
+        <ul className="library-items">
+          {inbox.map((f) => (
+            <li key={f.name} className="inbox-item">
+              <span className="lib-title">{f.name}</span>
+              <small>
+                {sizeText(f.size)} · {timeText(f.modifiedAt)}
+              </small>
+              <select
+                value={inboxCategoryOf(f.name)}
+                onChange={(e) =>
+                  setInboxCategory({
+                    ...inboxCategory,
+                    [f.name]: e.target.value as LibraryCategory
+                  })
+                }
+                disabled={busy}
+              >
+                {LIBRARY_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c === 'hymn' ? '찬송가 (따로 올린 찬송)' : KIND_LABEL[c]}
+                  </option>
+                ))}
+              </select>
+              <button className="lib-add" onClick={() => importFromInbox(f)} disabled={busy}>
+                자료실에 넣기
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 
   // 번호 버튼 화면 (통일찬송가 · 교독문)
@@ -528,91 +640,99 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
         <div className="library-body">
           {nav}
 
-          <div className="library-content">
-            {isHymn && (
-              <div className="library-tabs">
-                {(['book', 'custom'] as HymnSource[]).map((tab) => (
-                  <button
-                    key={tab}
-                    className={hymnTab === tab ? 'library-tab active' : 'library-tab'}
-                    onClick={() => changeHymnTab(tab)}
-                    disabled={busy}
-                  >
-                    {SOURCE_LABEL[tab]} <small>{tabCount(tab)}</small>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="library-top">
-              <strong>{viewTitle}</strong>
-              <span className="library-count">{inView.length}개</span>
-              {/* 즐겨찾기 화면에서는 올리기·삭제 모드 없음 (★만 끄고 켜기) */}
-              {!isFavorite && (
-                <div className="library-actions">
-                  {deleteMode && (
+          {isInbox ? (
+            inboxView
+          ) : (
+            <div className="library-content">
+              {isHymn && (
+                <div className="library-tabs">
+                  {(['book', 'custom'] as HymnSource[]).map((tab) => (
                     <button
-                      className="danger-btn"
-                      onClick={removeAll}
-                      disabled={busy || inView.length === 0}
+                      key={tab}
+                      className={hymnTab === tab ? 'library-tab active' : 'library-tab'}
+                      onClick={() => changeHymnTab(tab)}
+                      disabled={busy}
                     >
-                      전체 지우기
+                      {SOURCE_LABEL[tab]} <small>{tabCount(tab)}</small>
                     </button>
-                  )}
-                  {showGrid && !deleteMode && (
-                    <button
-                      className={renameMode ? 'ghost delete-toggle on' : 'ghost delete-toggle'}
-                      onClick={() => {
-                        setRenameMode((v) => !v)
-                        setEditingId(null)
-                      }}
-                      disabled={busy || inView.length === 0}
-                    >
-                      {renameMode ? '이름 바꾸기 끝내기' : '이름 바꾸기 모드'}
-                    </button>
-                  )}
-                  {!renameMode && (
-                    <button
-                      className={deleteMode ? 'ghost delete-toggle on' : 'ghost delete-toggle'}
-                      onClick={() => setDeleteMode((v) => !v)}
-                      disabled={busy || inView.length === 0}
-                    >
-                      {deleteMode ? '삭제 끝내기' : '삭제 모드'}
-                    </button>
-                  )}
-                  <button className="library-upload" onClick={upload} disabled={busy || deleteMode}>
-                    파일 올리기
-                  </button>
+                  ))}
                 </div>
               )}
+
+              <div className="library-top">
+                <strong>{viewTitle}</strong>
+                <span className="library-count">{inView.length}개</span>
+                {/* 즐겨찾기 화면에서는 올리기·삭제 모드 없음 (★만 끄고 켜기) */}
+                {!isFavorite && (
+                  <div className="library-actions">
+                    {deleteMode && (
+                      <button
+                        className="danger-btn"
+                        onClick={removeAll}
+                        disabled={busy || inView.length === 0}
+                      >
+                        전체 지우기
+                      </button>
+                    )}
+                    {showGrid && !deleteMode && (
+                      <button
+                        className={renameMode ? 'ghost delete-toggle on' : 'ghost delete-toggle'}
+                        onClick={() => {
+                          setRenameMode((v) => !v)
+                          setEditingId(null)
+                        }}
+                        disabled={busy || inView.length === 0}
+                      >
+                        {renameMode ? '이름 바꾸기 끝내기' : '이름 바꾸기 모드'}
+                      </button>
+                    )}
+                    {!renameMode && (
+                      <button
+                        className={deleteMode ? 'ghost delete-toggle on' : 'ghost delete-toggle'}
+                        onClick={() => setDeleteMode((v) => !v)}
+                        disabled={busy || inView.length === 0}
+                      >
+                        {deleteMode ? '삭제 끝내기' : '삭제 모드'}
+                      </button>
+                    )}
+                    <button
+                      className="library-upload"
+                      onClick={upload}
+                      disabled={busy || deleteMode}
+                    >
+                      파일 올리기
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {deleteMode && (
+                <p className="delete-note">
+                  삭제 모드: 지울 자료를 누르세요. 지운 자료는 되돌릴 수 없어요.
+                </p>
+              )}
+              {busy && <p className="library-progress">{progress || '처리 중…'}</p>}
+              {message && <p className="library-message">{message}</p>}
+
+              {!pickerEntry && (
+                <input
+                  className="library-search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={
+                    isFavorite
+                      ? '즐겨찾기에서 찾기 (제목·번호)'
+                      : showGrid
+                        ? `번호로 찾기 (예: ${category === 'reading' ? '23' : '304'})`
+                        : `${viewTitle} 제목 검색`
+                  }
+                  autoFocus
+                />
+              )}
+
+              {showGrid && !isFavorite ? gridView : listView}
             </div>
-
-            {deleteMode && (
-              <p className="delete-note">
-                삭제 모드: 지울 자료를 누르세요. 지운 자료는 되돌릴 수 없어요.
-              </p>
-            )}
-            {busy && <p className="library-progress">{progress || '처리 중…'}</p>}
-            {message && <p className="library-message">{message}</p>}
-
-            {!pickerEntry && (
-              <input
-                className="library-search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={
-                  isFavorite
-                    ? '즐겨찾기에서 찾기 (제목·번호)'
-                    : showGrid
-                      ? `번호로 찾기 (예: ${category === 'reading' ? '23' : '304'})`
-                      : `${viewTitle} 제목 검색`
-                }
-                autoFocus
-              />
-            )}
-
-            {showGrid && !isFavorite ? gridView : listView}
-          </div>
+          )}
         </div>
 
         {/* 번호 버튼 오른쪽 클릭 메뉴 */}

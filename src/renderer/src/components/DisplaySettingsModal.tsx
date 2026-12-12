@@ -1,7 +1,13 @@
 import { useEffect } from 'react'
 import type { DisplaySettings, Slide } from '../../../shared/types'
-import { DEFAULT_DISPLAY, PALETTE_DARK, PALETTE_LIGHT, autoTextColor } from '../../../shared/display'
+import {
+  DEFAULT_DISPLAY,
+  PALETTE_DARK,
+  PALETTE_LIGHT,
+  autoTextColor
+} from '../../../shared/display'
 import SlideCanvas from './SlideCanvas'
+import ShareSettings from './ShareSettings'
 
 type Props = {
   value: DisplaySettings
@@ -32,7 +38,9 @@ function DisplaySettingsModal({ value, sample, onChange, onClose }: Props): Reac
   const swatch = (color: string, label?: string): React.JSX.Element => (
     <button
       key={color}
-      className={value.background.toLowerCase() === color.toLowerCase() ? 'swatch active' : 'swatch'}
+      className={
+        value.background.toLowerCase() === color.toLowerCase() ? 'swatch active' : 'swatch'
+      }
       style={{ background: color, color: autoTextColor(color) }}
       onClick={() => update({ background: color })}
       title={label ?? color}
@@ -66,7 +74,11 @@ function DisplaySettingsModal({ value, sample, onChange, onClose }: Props): Reac
             {swatch('#000000', '블랙')}
             {swatch('#FFFFFF', '화이트')}
             <label className="swatch custom" title="직접 고르기">
-              <input type="color" value={value.background} onChange={(e) => update({ background: e.target.value })} />
+              <input
+                type="color"
+                value={value.background}
+                onChange={(e) => update({ background: e.target.value })}
+              />
               직접
             </label>
           </div>
@@ -99,7 +111,9 @@ function DisplaySettingsModal({ value, sample, onChange, onClose }: Props): Reac
             <label className="choice custom">
               <input
                 type="color"
-                value={value.textColor === 'auto' ? autoTextColor(value.background) : value.textColor}
+                value={
+                  value.textColor === 'auto' ? autoTextColor(value.background) : value.textColor
+                }
                 onChange={(e) => update({ textColor: e.target.value })}
               />
               직접
@@ -129,6 +143,9 @@ function DisplaySettingsModal({ value, sample, onChange, onClose }: Props): Reac
           </div>
           <p className="settings-note">긴 구절은 이 크기 안에서 화면에 맞게 자동으로 줄어들어요.</p>
         </section>
+
+        {/* ---- 자료 공유 (구글 드라이브) ---- */}
+        <ShareSettings />
 
         <div className="split-actions">
           <button className="ghost" onClick={() => onChange(DEFAULT_DISPLAY)}>

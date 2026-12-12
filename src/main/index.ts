@@ -28,6 +28,22 @@ import {
 import { loadDisplay, getDisplay, setDisplay } from './settings'
 import { loadTemplates, listTemplates, saveTemplate, deleteTemplate } from './templates'
 import { initUpdater, checkForUpdates, getUpdateStatus, installUpdate } from './updater'
+import { loadLocation } from './paths'
+import {
+  checkSharedFolder,
+  checkOtherComputer,
+  startHeartbeat,
+  stopHeartbeat,
+  shareStatus,
+  chooseSharedFolder,
+  stopSharing,
+  renameComputer,
+  reloadData,
+  initInbox,
+  listInbox,
+  importInbox,
+  openInbox
+} from './share'
 import type {
   CustomSlide,
   DisplaySettings,
@@ -169,8 +185,16 @@ function createWindow(): void {
   loadRenderer(win)
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   electronApp.setAppUserModelId('org.yehyangchurch.worship')
+
+  // ---- 자료 폴더 정하기 (공유 폴더가 있는지 · 다른 컴퓨터에서 쓰는 중인지) ----
+  loadLocation()
+  if (!(await checkSharedFolder()) || !(await checkOtherComputer())) {
+    app.quit()
+    return
+  }
+  startHeartbeat()
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
@@ -183,6 +207,7 @@ app.whenReady().then(() => {
   initServices()
   loadDisplay()
   loadTemplates()
+  initInbox()
 
   // ---- 송출 ----
   ipcMain.on('show-slide', (_event, slide: Slide | null) => {
@@ -214,19 +239,37 @@ app.whenReady().then(() => {
 
   // ---- 자료실 ----
   ipcMain.handle('library-remove-many', (_event, ids: string[]) => removeEntries(ids))
-  ipcMain.handle('library-favorite', (_event, id: string, on: boolean) =>
-    setFavorite(String(id), on === true)
-  )
-  ipcMain.handle('library-rename', (_event, id: string, title: string) =>
-    renameEntry(String(id), String(title ?? ''))
-  )
-  ipcMain.handle('library-save-custom', (_event, category: LibraryCategory, title: string, slides: CustomSlide[]) =>
-    saveCustomEntry(category, title, slides)
+  ipcMain.handle(
+    'library-save-custom',
+    (_event, category: LibraryCategory, title: string, slides: CustomSlide[]) =>
+      saveCustomEntry(category, title, slides)
   )
   ipcMain.handle('background-pick', () => pickBackground())
   ipcMain.handle('library-list', () => listLibrary())
   ipcMain.handle('library-remove', (_event, id: string) => removeEntry(id))
-    ipcMain.handle('library-import', async (event, category: LibraryCategory, source: HymnSource) => {
+  ipcMain.handle('library-rename', (_event, id: string, title: string) =>
+    renameEntry(String(id), String(title ?? ''))
+  )
+  ipcMain.handle('library-favorite', (_event, id: string, on: boolean) =>
+    setFavorite(String(id), on === true)
+  )
+  // 받은 자료함
+  ipcMain.handle('inbox-list', () => listInbox())
+  ipcMain.on('inbox-open', () => openInbox())
+  ipcMain.handle(
+    'inbox-import',
+    (event, name: string, category: LibraryCategory, source: HymnSource) =>
+      importInbox(
+        String(name),
+        category,
+        source === 'book' ? 'book' : 'custom',
+        (done, total, title) => {
+          if (!event.sender.isDestroyed())
+            event.sender.send('import-progress', { done, total, title })
+        }
+      )
+  )
+  ipcMain.handle('library-import', async (event, category: LibraryCategory, source: HymnSource) => {
     const pick = await dialog.showOpenDialog({
       title: '자료실에 올릴 파일 선택 (PPT · PDF · 사진, 여러 개 가능)',
       properties: ['openFile', 'multiSelections'],
@@ -249,13 +292,19 @@ app.whenReady().then(() => {
   ipcMain.handle('service-load', (_event, date: string) => loadService(date))
   ipcMain.handle('service-delete', (_event, date: string) => deleteService(date))
 
-  
   // ---- 예배 순서 템플릿 ----
   ipcMain.handle('template-list', () => listTemplates())
   ipcMain.handle('template-save', (_event, name: string, items: ServiceItem[]) =>
     saveTemplate(name, items)
   )
   ipcMain.handle('template-delete', (_event, name: string) => deleteTemplate(String(name)))
+
+  // ---- 자료 공유 (구글 드라이브) ----
+  ipcMain.handle('share-status', () => shareStatus())
+  ipcMain.handle('share-choose', () => chooseSharedFolder())
+  ipcMain.handle('share-stop', () => stopSharing())
+  ipcMain.handle('share-rename', (_event, name: string) => renameComputer(String(name ?? '')))
+  ipcMain.handle('share-reload', () => reloadData())
 
   // ---- 버전 · 자동 업데이트 ----
   ipcMain.handle('app-version', () => app.getVersion())
@@ -276,6 +325,9 @@ app.whenReady().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
 })
+
+// 끌 때: 공유 폴더의 '사용 중' 표시 지우기
+app.on('before-quit', () => stopHeartbeat())
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

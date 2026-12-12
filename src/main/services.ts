@@ -1,4 +1,4 @@
-import { app, dialog } from 'electron'
+import { dialog } from 'electron'
 import {
   existsSync,
   mkdirSync,
@@ -13,14 +13,18 @@ import {
 import { dirname, join } from 'node:path'
 import { toDotted } from '../shared/dates'
 import type { ServiceFile, ServiceYear } from '../shared/types'
+import { assertWritable, computerName, dataDir, isReadOnly, localDir } from './paths'
 
-const servicesDir = (): string => join(app.getPath('userData'), 'services')
-const autosaveFile = (): string => join(servicesDir(), 'autosave.json')
+// 저장한 예배: 자료 폴더\services (공유 폴더면 두 컴퓨터가 같이 봄)
+const servicesDir = (): string => join(dataDir(), 'services')
+// 자동 저장은 컴퓨터마다 따로: %APPDATA%\church-presenter\autosave.json
+const autosaveFile = (): string => join(localDir(), 'autosave.json')
+const oldAutosaveFile = (): string => join(localDir(), 'services', 'autosave.json') // 1.0 위치
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 
 export function initServices(): void {
-  mkdirSync(servicesDir(), { recursive: true })
+  if (!isReadOnly()) mkdirSync(servicesDir(), { recursive: true })
 }
 
 // '2026-11-30' → services\2026\11\2026.11.30.json
@@ -61,8 +65,10 @@ export function autosave(data: ServiceFile): void {
 
 export function loadAutosave(): ServiceFile | null {
   try {
-    if (!existsSync(autosaveFile())) return null
-    const data = JSON.parse(readFileSync(autosaveFile(), 'utf-8'))
+    // 새 위치에 없으면 1.0 때 위치에서 찾기
+    const file = existsSync(autosaveFile()) ? autosaveFile() : oldAutosaveFile()
+    if (!existsSync(file)) return null
+    const data = JSON.parse(readFileSync(file, 'utf-8'))
     return isServiceFile(data) ? data : null
   } catch {
     return null // 망가졌으면 빈 상태로 시작
@@ -72,6 +78,7 @@ export function loadAutosave(): ServiceFile | null {
 // ---------- 날짜별 저장 ----------
 
 export async function saveService(data: ServiceFile): Promise<string | null> {
+  assertWritable()
   const file = serviceFilePath(data.date)
   if (!file) throw new Error('날짜 형식이 올바르지 않아요')
 
@@ -89,7 +96,9 @@ export async function saveService(data: ServiceFile): Promise<string | null> {
   }
 
   mkdirSync(dirname(file), { recursive: true }) // 연도·월 폴더가 없으면 만들기
-  writeSafely(file, JSON.stringify({ ...data, savedAt: new Date().toISOString() }, null, 2))
+  // 저장한 시각 + 컴퓨터 이름도 같이 (불러오기 목록에 '어느 컴퓨터에서 만들었는지' 표시)
+  const saved = { ...data, savedAt: new Date().toISOString(), computer: computerName() }
+  writeSafely(file, JSON.stringify(saved, null, 2))
   return file
 }
 
@@ -98,6 +107,7 @@ export async function saveService(data: ServiceFile): Promise<string | null> {
 
 export function listServices(): ServiceYear[] {
   const root = servicesDir()
+  if (!existsSync(root)) return []
 
   const years = readdirSync(root)
     .filter((name) => /^\d{4}$/.test(name) && isDir(join(root, name)))
@@ -122,7 +132,15 @@ export function listServices(): ServiceYear[] {
               try {
                 const data = JSON.parse(readFileSync(join(root, year, month, name), 'utf-8'))
                 if (!isServiceFile(data)) return []
-                return [{ date: data.date, name: data.name, count: data.items.length }]
+                return [
+                  {
+                    date: data.date,
+                    name: data.name,
+                    count: data.items.length,
+                    computer: data.computer,
+                    savedAt: data.savedAt
+                  }
+                ]
               } catch {
                 return []
               }
@@ -145,6 +163,7 @@ export function loadService(date: string): ServiceFile {
 
 // 저장된 예배 순서 지우기 (+ 비어버린 월·연도 폴더 정리)
 export function deleteService(date: string): void {
+  assertWritable()
   const file = serviceFilePath(date)
   if (!file || !existsSync(file)) return
 
