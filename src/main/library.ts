@@ -77,6 +77,17 @@ export function removeEntry(id: string): void {
   removeEntries([id])
 }
 
+// ---------- 즐겨찾기 ----------
+
+// ★ 켜기·끄기 (바뀐 전체 목록을 돌려줌)
+export function setFavorite(id: string, on: boolean): LibraryEntry[] {
+  if (!entries.some((e) => e.id === id)) throw new Error('자료를 찾지 못했어요')
+  // 끌 때는 favorite를 아예 배기 (undefined는 파일에 저장되지 않음)
+  entries = entries.map((e) => (e.id === id ? { ...e, favorite: on ? true : undefined } : e))
+  saveIndex()
+  return entries
+}
+
 // ---------- 이미지 주소 (library://) ----------
 
 // library://page/아이디/번호 → 자료실 이미지, library://bg/아이디 → 배경 이미지
@@ -223,7 +234,7 @@ function addEntry(entry: LibraryEntry): void {
     rmSync(join(libraryDir(), old.id), { recursive: true, force: true })
     entries = entries.filter((e) => e !== old)
   }
-  entries.push(entry)
+  entries.push(old?.favorite ? { ...entry, favorite: true } : entry)
   saveIndex()
 }
 

@@ -8,21 +8,37 @@ type Props = {
   onClose: () => void
 }
 
+// 왼쪽 목록에서 고를 수 있는 것: 즐겨찾기 + 자료실 분류들
+type View = 'favorite' | LibraryCategory
+
 const SOURCE_LABEL: Record<HymnSource, string> = { book: '통일찬송가', custom: '따로 올린 찬송' }
 
 function describeResult(result: ImportResult): string {
   let text = `${result.imported.length}개 올렸어요`
   if (result.failed.length > 0) {
-    const names = result.failed.slice(0, 5).map((f) => f.file).join(', ')
+    const names = result.failed
+      .slice(0, 5)
+      .map((f) => f.file)
+      .join(', ')
     const more = result.failed.length > 5 ? ` 외 ${result.failed.length - 5}개` : ''
     text += ` · ${result.failed.length}개 실패 (${names}${more})\n실패 이유: ${result.failed[0].error}`
   }
   return text
 }
 
+// 번호 단위: 교독문은 '번', 찬송가는 '장'
+const unitOf = (c: LibraryCategory): string => (c === 'reading' ? '번' : '장')
+
+// 번호가 있는 자료는 '304장 · 제목'처럼 (제목이 번호뿐이면 '304장')
+function labelOf(e: LibraryEntry): string {
+  if (e.number === undefined) return e.title
+  const num = `${e.number}${unitOf(e.category)}`
+  return e.title.trim() === String(e.number) ? num : `${num} · ${e.title}`
+}
+
 function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
   const [entries, setEntries] = useState<LibraryEntry[]>([])
-  const [category, setCategory] = useState<LibraryCategory>('hymn')
+  const [category, setCategory] = useState<View>('hymn')
   const [hymnTab, setHymnTab] = useState<HymnSource>('book')
   const [search, setSearch] = useState('')
   const [hovered, setHovered] = useState<LibraryEntry | null>(null)
@@ -38,7 +54,9 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
   }, [])
 
   useEffect(() => {
-    return window.api.onImportProgress((p) => setProgress(`${p.done}/${p.total} 변환 중: ${p.title}`))
+    return window.api.onImportProgress((p) =>
+      setProgress(`${p.done}/${p.total} 변환 중: ${p.title}`)
+    )
   }, [])
 
   useEffect(() => {
@@ -49,11 +67,11 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose, busy])
 
+  const isFavorite = category === 'favorite'
   const isHymn = category === 'hymn'
   const sourceOf = (e: LibraryEntry): HymnSource => e.source ?? 'custom'
   const showingBook = isHymn && hymnTab === 'book'
   const showGrid = showingBook || category === 'reading'
-  const numberUnit = category === 'reading' ? '번' : '장'
 
   // 화면(분류·탭)이 바뀌면 검색·안내·삭제 모드 초기화
   const resetView = (): void => {
@@ -63,7 +81,7 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
     setDeleteMode(false)
   }
 
-  const changeCategory = (c: LibraryCategory): void => {
+  const changeCategory = (c: View): void => {
     setCategory(c)
     resetView()
   }
@@ -74,6 +92,7 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
   }
 
   const upload = async (): Promise<void> => {
+    if (isFavorite) return
     setBusy(true)
     setMessage('')
     setProgress('')
@@ -86,6 +105,21 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
     } finally {
       setBusy(false)
       setProgress('')
+    }
+  }
+
+  // ---------- 즐겨찾기 ----------
+
+  const toggleFavorite = async (entry: LibraryEntry): Promise<void> => {
+    try {
+      setEntries(await window.api.setFavorite(entry.id, !entry.favorite))
+      setMessage(
+        entry.favorite
+          ? `'${labelOf(entry)}' 즐겨찾기를 뺐어요`
+          : `'${labelOf(entry)}'을(를) 즐겨찾기에 넣었어요 ★`
+      )
+    } catch (e) {
+      setMessage(`즐겨찾기 실패: ${String(e)}`)
     }
   }
 
@@ -103,10 +137,12 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
 
   // 지금 보고 있는 분류(탭) 전체 지우기 — 두 번 확인
   const removeAll = async (): Promise<void> => {
-    if (inView.length === 0) return
+    if (inView.length === 0 || isFavorite) return
     const first = window.confirm(`${viewTitle} ${inView.length}개를 전부 지울까요?`)
     if (!first) return
-    const second = window.confirm(`정말로 ${inView.length}개를 전부 지울까요?\n지운 자료는 되돌릴 수 없어요.`)
+    const second = window.confirm(
+      `정말로 ${inView.length}개를 전부 지울까요?\n지운 자료는 되돌릴 수 없어요.`
+    )
     if (!second) return
     setBusy(true)
     try {
@@ -123,7 +159,7 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
 
   const add = (entry: LibraryEntry): void => {
     onAdd(entry)
-    setMessage(`'${entry.title}'을(를) 추가하고 바로 송출했어요`)
+    setMessage(`'${labelOf(entry)}'을(를) 추가하고 바로 송출했어요`)
   }
 
   // 번호 버튼: 삭제 모드면 지우기, 아니면 바로 송출하고 창 닫기
@@ -138,24 +174,38 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
 
   // ---- 지금 보이는 목록 ----
   const keyword = search.replace(/\s+/g, '').toLowerCase()
-  const inView = entries.filter((e) => e.category === category && (!isHymn || sourceOf(e) === hymnTab))
+  const inView = isFavorite
+    ? entries.filter((e) => e.favorite)
+    : entries.filter((e) => e.category === category && (!isHymn || sourceOf(e) === hymnTab))
   const matches = (e: LibraryEntry): boolean =>
     e.title.replace(/\s+/g, '').toLowerCase().includes(keyword) ||
     (e.number !== undefined && String(e.number).includes(keyword))
 
   const gridList = inView.filter(matches).sort((a, b) => (a.number ?? 9999) - (b.number ?? 9999))
-  const list = inView.filter(matches).sort((a, b) => compareTitle(a.title, b.title))
 
+  // 즐겨찾기: 분류 순서(찬송가 → 교독문 → …) → 번호 → 제목 / 그 외: 제목 순
+  const categoryRank = (e: LibraryEntry): number => LIBRARY_CATEGORIES.indexOf(e.category)
+  const list = inView
+    .filter(matches)
+    .sort((a, b) =>
+      isFavorite
+        ? categoryRank(a) - categoryRank(b) ||
+          (a.number ?? 9999) - (b.number ?? 9999) ||
+          compareTitle(a.title, b.title)
+        : compareTitle(a.title, b.title)
+    )
+
+  const favoriteCount = entries.filter((e) => e.favorite).length
   const countOf = (c: LibraryCategory): number => entries.filter((e) => e.category === c).length
   const tabCount = (tab: HymnSource): number =>
     entries.filter((e) => e.category === 'hymn' && sourceOf(e) === tab).length
-  const verseCount = (e: LibraryEntry): number => Math.max(0, ...(e.verses ?? []).map((v) => v ?? 0))
-  const viewTitle = isHymn ? SOURCE_LABEL[hymnTab] : KIND_LABEL[category]
+  const verseCount = (e: LibraryEntry): number =>
+    Math.max(0, ...(e.verses ?? []).map((v) => v ?? 0))
+  const viewTitle = isFavorite ? '즐겨찾기' : isHymn ? SOURCE_LABEL[hymnTab] : KIND_LABEL[category]
 
-  const hoverText = (e: LibraryEntry): string => {
-    const num = e.number !== undefined ? `${e.number}${numberUnit}` : '-'
-    return e.title.trim() === String(e.number) ? num : `${num} · ${e.title}`
-  }
+  const gridHint = deleteMode
+    ? '지울 번호를 누르세요'
+    : '번호를 누르면 바로 송출 · 마우스 오른쪽 클릭 = 즐겨찾기 ★'
 
   return (
     <div className="modal-backdrop" onClick={() => !busy && onClose()}>
@@ -169,6 +219,15 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
 
         <div className="library-body">
           <nav className="library-nav">
+            <button
+              className={isFavorite ? 'library-cat favorite active' : 'library-cat favorite'}
+              onClick={() => changeCategory('favorite')}
+              disabled={busy}
+            >
+              <span className="fav-icon">★</span>
+              <span className="cat-name">즐겨찾기</span>
+              <small>{favoriteCount}</small>
+            </button>
             {LIBRARY_CATEGORIES.map((c) => (
               <button
                 key={c}
@@ -202,26 +261,37 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
             <div className="library-top">
               <strong>{viewTitle}</strong>
               <span className="library-count">{inView.length}개</span>
-              <div className="library-actions">
-                {deleteMode && (
-                  <button className="danger-btn" onClick={removeAll} disabled={busy || inView.length === 0}>
-                    전체 지우기
+              {/* 즐겨찾기 화면에서는 올리기·삭제 모드 없음 (★만 끄고 켜기) */}
+              {!isFavorite && (
+                <div className="library-actions">
+                  {deleteMode && (
+                    <button
+                      className="danger-btn"
+                      onClick={removeAll}
+                      disabled={busy || inView.length === 0}
+                    >
+                      전체 지우기
+                    </button>
+                  )}
+                  <button
+                    className={deleteMode ? 'ghost delete-toggle on' : 'ghost delete-toggle'}
+                    onClick={() => setDeleteMode((v) => !v)}
+                    disabled={busy || inView.length === 0}
+                  >
+                    {deleteMode ? '삭제 끝내기' : '삭제 모드'}
                   </button>
-                )}
-                <button
-                  className={deleteMode ? 'ghost delete-toggle on' : 'ghost delete-toggle'}
-                  onClick={() => setDeleteMode((v) => !v)}
-                  disabled={busy || inView.length === 0}
-                >
-                  {deleteMode ? '삭제 끝내기' : '삭제 모드'}
-                </button>
-                <button className="library-upload" onClick={upload} disabled={busy || deleteMode}>
-                  파일 올리기
-                </button>
-              </div>
+                  <button className="library-upload" onClick={upload} disabled={busy || deleteMode}>
+                    파일 올리기
+                  </button>
+                </div>
+              )}
             </div>
 
-            {deleteMode && <p className="delete-note">삭제 모드: 지울 자료를 누르세요. 지운 자료는 되돌릴 수 없어요.</p>}
+            {deleteMode && (
+              <p className="delete-note">
+                삭제 모드: 지울 자료를 누르세요. 지운 자료는 되돌릴 수 없어요.
+              </p>
+            )}
             {busy && <p className="library-progress">{progress || '처리 중…'}</p>}
             {message && <p className="library-message">{message}</p>}
 
@@ -229,19 +299,24 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
               className="library-search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={showGrid ? `번호로 찾기 (예: ${category === 'reading' ? '23' : '304'})` : `${viewTitle} 제목 검색`}
+              placeholder={
+                isFavorite
+                  ? '즐겨찾기에서 찾기 (제목·번호)'
+                  : showGrid
+                    ? `번호로 찾기 (예: ${category === 'reading' ? '23' : '304'})`
+                    : `${viewTitle} 제목 검색`
+              }
               autoFocus
             />
 
             {showGrid ? (
               <>
-                <p className="hymn-hover">
-                  {hovered ? hoverText(hovered) : deleteMode ? '지울 번호를 누르세요' : '번호를 누르면 바로 송출돼요'}
-                </p>
+                <p className="hymn-hover">{hovered ? labelOf(hovered) : gridHint}</p>
                 {inView.length === 0 ? (
                   <p className="modal-empty">
                     아직 올린 {viewTitle}이(가) 없어요. <br />
-                    &apos;파일 올리기&apos;로 PPT·PDF를 한꺼번에 골라서 올리면 번호 버튼으로 정리돼요.
+                    &apos;파일 올리기&apos;로 PPT·PDF를 한꺼번에 골라서 올리면 번호 버튼으로
+                    정리돼요.
                   </p>
                 ) : gridList.length === 0 ? (
                   <p className="modal-empty">검색 결과가 없어요</p>
@@ -250,12 +325,17 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
                     {gridList.map((e) => (
                       <button
                         key={e.id}
-                        className={`hymn-cell ${category}${deleteMode ? ' deleting' : ''}`}
-                        title={hoverText(e)}
+                        className={`hymn-cell ${category}${deleteMode ? ' deleting' : ''}${e.favorite ? ' fav' : ''}`}
+                        title={`${labelOf(e)}${e.favorite ? ' ★' : ''}`}
                         onMouseEnter={() => setHovered(e)}
                         onClick={() => clickGrid(e)}
+                        onContextMenu={(ev) => {
+                          ev.preventDefault() // 오른쪽 클릭 = 즐겨찾기 켜기·끄기
+                          if (!deleteMode) toggleFavorite(e)
+                        }}
                       >
                         {e.number ?? '-'}
+                        {e.favorite && <span className="hymn-star">★</span>}
                       </button>
                     ))}
                   </div>
@@ -263,8 +343,18 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
               </>
             ) : inView.length === 0 ? (
               <p className="modal-empty">
-                아직 올린 {viewTitle}이(가) 없어요. <br />
-                &apos;파일 올리기&apos;로 PPT·PDF·사진을 올리거나, 슬라이드 만들기에서 저장할 수 있어요.
+                {isFavorite ? (
+                  <>
+                    아직 즐겨찾기가 없어요. <br />
+                    자료 옆 ☆를 누르거나, 찬송가·교독문 번호를 마우스 오른쪽 클릭하면 여기 모여요.
+                  </>
+                ) : (
+                  <>
+                    아직 올린 {viewTitle}이(가) 없어요. <br />
+                    &apos;파일 올리기&apos;로 PPT·PDF·사진을 올리거나, 슬라이드 만들기에서 저장할 수
+                    있어요.
+                  </>
+                )}
               </p>
             ) : list.length === 0 ? (
               <p className="modal-empty">검색 결과가 없어요</p>
@@ -272,7 +362,17 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
               <ul className="library-items">
                 {list.map((e) => (
                   <li key={e.id}>
-                    <span className="lib-title">{e.title}</span>
+                    <button
+                      className={e.favorite ? 'lib-star on' : 'lib-star'}
+                      onClick={() => toggleFavorite(e)}
+                      title={e.favorite ? '즐겨찾기 빼기' : '즐겨찾기에 넣기'}
+                    >
+                      {e.favorite ? '★' : '☆'}
+                    </button>
+                    {isFavorite && (
+                      <small className={`order-tag ${e.category}`}>{KIND_LABEL[e.category]}</small>
+                    )}
+                    <span className="lib-title">{isFavorite ? labelOf(e) : e.title}</span>
                     {e.custom && <small className="lib-custom">직접 만듦</small>}
                     <small>
                       {e.pageCount}장{verseCount(e) > 0 && ` · ${verseCount(e)}절`}
@@ -282,9 +382,15 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
                         송출
                       </button>
                     )}
-                    <button className="lib-remove ghost" onClick={() => remove(e)} title="자료실에서 지우기">
-                      ✕
-                    </button>
+                    {!isFavorite && (
+                      <button
+                        className="lib-remove ghost"
+                        onClick={() => remove(e)}
+                        title="자료실에서 지우기"
+                      >
+                        ✕
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>

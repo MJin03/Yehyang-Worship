@@ -12,6 +12,7 @@ import {
   removeEntries,
   pickBackground,
   saveCustomEntry,
+  setFavorite,
   IMPORT_EXTENSIONS
 } from './library'
 import {
@@ -208,6 +209,9 @@ app.whenReady().then(() => {
 
   // ---- 자료실 ----
   ipcMain.handle('library-remove-many', (_event, ids: string[]) => removeEntries(ids))
+  ipcMain.handle('library-favorite', (_event, id: string, on: boolean) =>
+    setFavorite(String(id), on === true)
+  )
   ipcMain.handle('library-save-custom', (_event, category: LibraryCategory, title: string, slides: CustomSlide[]) =>
     saveCustomEntry(category, title, slides)
   )

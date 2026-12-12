@@ -54,6 +54,7 @@ export type LibraryEntry = {
   source?: HymnSource // 찬송가만: 성경책 / 따로 올린
   number?: number // 성경책 찬송가·교독문 번호
   custom?: CustomSlide[] // 직접 만든 슬라이드면 내용 그대로 (이미지 대신)
+  favorite?: boolean // 즐겨찾기(★)
 }
 
 export type ImportResult = {
